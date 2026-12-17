@@ -1,0 +1,37 @@
+{
+  "name": "oai-outlook-addin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "本机自用的 Outlook AI 助手加载项（Office.js 任务窗格 + 本机 Node HTTPS 服务）",
+  "scripts": {
+    "dev": "node --watch src/server/index.ts",
+    "build": "vite build",
+    "start": "node src/server/index.ts --prod",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "validate:manifest": "office-addin-manifest validate manifest.xml",
+    "sideload": "office-addin-debugging start manifest.xml desktop",
+    "sideload:stop": "office-addin-debugging stop manifest.xml",
+    "certs:install": "office-addin-dev-certs install"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/office-js": "^1.0.618",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "office-addin-debugging": "^7.0.1",
+    "office-addin-dev-certs": "^3.0.1",
+    "office-addin-manifest": "^3.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

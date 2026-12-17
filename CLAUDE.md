@@ -2,10 +2,41 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## 当前状态
+## 项目概述
 
-- 本目录 `F:\projects\oai` 是 2026-12-17 新建的空项目：尚无代码、构建配置，也还不是 git 仓库。
-- 项目用途与技术栈尚未确定。确定后请在本文件补充「项目概述」「常用命令（构建/运行/测试）」「架构」三节，不要凭空编写。
+本机自用的 Outlook AI 助手加载项（面向 Windows 经典版 Outlook）：Office.js 任务窗格（React + TypeScript）+ 本机 Node HTTPS 服务。
+任务窗格不直接请求模型，由本机服务统一转发到 OpenAI 兼容接口（规划：云端 DeepSeek 等与本地 Ollama 可选）。
+先做 Outlook，后续再扩展 Word / Excel / PowerPoint。设计文档见 `C:\Users\jingl\.claude\plans\copilot-office-office-copilot-github-co-immutable-tulip.md`。
+
+## 常用命令
+
+- `npm install` — 安装依赖
+- `npm run dev` — 启动本机 HTTPS 服务（开发模式，Vite 热更新），任务窗格地址 `https://localhost:3000/taskpane.html`
+- `npm run build` → `npm start` — 构建并以正式模式启动（托管 `dist/`）
+- `npm test` — Vitest 单元测试（`tests/`）
+- `npm run typecheck` — TypeScript 类型检查
+- `npm run validate:manifest` — 校验 `manifest.xml`
+- `npm run sideload` / `npm run sideload:stop` — 用 office-addin-debugging 带插件启动/停止 Outlook 桌面版
+- `npm run certs:install` — 安装本机受信任 localhost 证书（首次，服务启动时也会自动安装）
+- `node scripts/gen-icons.mjs` — 重新生成 `public/assets/icon-*.png`
+
+## 架构
+
+- `manifest.xml` — Outlook 经典 XML 加载项清单：Mailbox 1.3、`ReadWriteItem`、阅读态与撰写态功能区按钮，任务窗格地址 `https://localhost:3000/taskpane.html`。
+- `taskpane.html` — 任务窗格入口（加载 Office.js CDN + `src/taskpane/main.tsx`）。
+- `src/taskpane/` — React 界面（`App.tsx`、`styles.css`）；通过 Office.js `Office.context.mailbox.item` 读写当前邮件。
+- `src/server/index.ts` — 本机 HTTPS 入口：用 `office-addin-dev-certs` 取受信任证书；`--prod` 时托管 `dist/`，否则把 Vite 挂成中间件（同一端口、同源，避免 CORS 与混合内容问题）。
+- `src/server/app.ts` — `createApp()`：API 路由（当前 `/api/health`）与可选静态托管；测试时直接挂临时 HTTP 服务。
+- `src/shared/`、`src/office/` — 规划放共享逻辑与 Outlook 适配层。
+- `tests/` — Vitest 单元测试（node 环境）。
+- `public/assets/` — 功能区与加载项列表图标（由 `scripts/gen-icons.mjs` 生成）。
+
+## 约定
+
+- 对话、注释、文档统一使用简体中文，专业术语和缩写保留原文。
+- 代码注释是硬性要求：公共类型/方法写 XML 文档注释，业务规则写行内注释，不要以"代码自解释"为由省略注释。
+- Node 24 原生运行 `.ts`：本地相对导入必须带 `.ts` 扩展名；`tsconfig.json` 开启 `erasableSyntaxOnly` 与 `verbatimModuleSyntax`（只用 `import type` 引类型，不用 enum/namespace）。
+- 结论优先，过程简述。
 
 ## 工作区上下文
 
@@ -13,9 +44,3 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `F:\projects\CLAUDE.md` 引入 OpenWolf 协议（正文在 `F:\projects\.wolf\OPENWOLF.md`）
   - `F:\projects\.claude\rules\openwolf.md` 为项目规则摘要
 - 目前 `.wolf/` 数据（`anatomy.md`、`cerebrum.md`、`memory.md`、`buglog.json`）位于上级目录 `F:\projects\.wolf\`；若本项目以后建立自己的 `.wolf/`，以项目内为准。
-
-## 约定
-
-- 对话、注释、文档统一使用简体中文，专业术语和缩写保留原文。
-- 代码注释是硬性要求：公共类型/方法写 XML 文档注释，业务规则写行内注释，不要以"代码自解释"为由省略注释。
-- 结论优先，过程简述。
