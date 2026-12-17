@@ -1,4 +1,5 @@
 import { plainTextToHtml, type EmailContext } from '../shared/email.ts';
+import type { ComposeContext } from '../shared/compose.ts';
 
 /** 当前 Outlook 宿主状态：阅读邮件 / 撰写邮件 / 非 Outlook 宿主或没有当前邮件 */
 export type OutlookMode = 'read' | 'compose' | 'none';
@@ -81,4 +82,103 @@ export async function displayReplyDraft(draftText: string): Promise<void> {
     throw new Error('当前 Outlook 版本不支持直接打开回复窗，请手动复制回复内容');
   }
   item.displayReplyForm({ htmlBody: plainTextToHtml(draftText) });
+}
+
+/** 把任意回调式 Office 调用包装成 Promise，失败时抛出中文错误 */
+function officeCallback<T>(
+  invoke: (cb: (result: Office.AsyncResult<T>) => void) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    invoke((result) => {
+      if (result.status === Office.AsyncResultStatus.Succeeded) {
+        resolve(result.value);
+      } else {
+        reject(new Error(result.error?.message || 'Outlook 操作失败'));
+      }
+    });
+  });
+}
+
+/** 确认当前是撰写模式并返回可读写的邮件对象 */
+function requireComposeItem(): Office.MessageCompose {
+  if (getOutlookMode() !== 'compose') {
+    throw new Error('当前不在邮件撰写模式，无法读写邮件内容');
+  }
+  return Office.context.mailbox.item as Office.MessageCompose;
+}
+
+/** 读取收件人/抄送列表；接口不可用或失败时返回空数组 */
+async function readRecipients(recipients: Office.Recipients | undefined): Promise<string[]> {
+  if (!recipients || typeof recipients.getAsync !== 'function') return [];
+  try {
+    const list = await officeCallback<Office.EmailAddressDetails[]>((cb) =>
+      recipients.getAsync(cb),
+    );
+    return (list ?? []).map(formatAddress).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 读取当前撰写中的邮件上下文（主题、正文、收件人、抄送、选中文字）。
+ * 选中文字只在选区位于正文时返回；选中的是主题或其他字段时视为空。
+ */
+export async function readComposeContext(): Promise<ComposeContext> {
+  const item = requireComposeItem();
+  const subject = await officeCallback<string>((cb) => item.subject.getAsync(cb));
+  const body = await getBodyText(item);
+  const to = await readRecipients(item.to);
+  const cc = await readRecipients(item.cc);
+
+  let selectedText = '';
+  // 选区接口不是所有客户端都有，做能力检测；读取失败按无选区处理
+  if (typeof item.getSelectedDataAsync === 'function') {
+    try {
+      const selected = await officeCallback<{ data?: string; sourceProperty?: string }>((cb) =>
+        item.getSelectedDataAsync(Office.CoercionType.Text, cb as never),
+      );
+      if (selected && selected.sourceProperty === 'body' && typeof selected.data === 'string') {
+        selectedText = selected.data;
+      }
+    } catch {
+      selectedText = '';
+    }
+  }
+
+  return {
+    subject: subject ?? '',
+    body: body ?? '',
+    to,
+    cc,
+    selectedText,
+  };
+}
+
+/** 把起草好的主题与正文写入当前撰写邮件（正文按纯文本写入） */
+export async function applyDraftToMail(draft: { subject: string; body: string }): Promise<void> {
+  const item = requireComposeItem();
+  await officeCallback<void>((cb) => item.subject.setAsync(draft.subject, {}, cb));
+  await officeCallback<void>((cb) =>
+    item.body.setAsync(draft.body, { coercionType: Office.CoercionType.Text }, cb),
+  );
+}
+
+/** 用新文本替换当前邮件的整个正文（纯文本） */
+export async function replaceBodyText(text: string): Promise<void> {
+  const item = requireComposeItem();
+  await officeCallback<void>((cb) =>
+    item.body.setAsync(text, { coercionType: Office.CoercionType.Text }, cb),
+  );
+}
+
+/** 用新文本替换当前选中的文字（通常是正文中的选区） */
+export async function replaceSelectedText(text: string): Promise<void> {
+  const item = requireComposeItem();
+  if (typeof item.setSelectedDataAsync !== 'function') {
+    throw new Error('当前 Outlook 版本不支持替换选中文字');
+  }
+  await officeCallback<void>((cb) =>
+    item.setSelectedDataAsync(text, { coercionType: Office.CoercionType.Text }, cb as never),
+  );
 }

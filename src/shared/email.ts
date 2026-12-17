@@ -29,8 +29,8 @@ export interface TruncateResult {
 /** 发给模型的正文默认最大字符数，避免邮件过长挤占上下文与费用 */
 export const DEFAULT_MAX_BODY_CHARS = 6000;
 
-/** 通用系统提示词 */
-const BASE_SYSTEM_PROMPT =
+/** 通用系统提示词（撰写模式的提示词也复用它） */
+export const BASE_SYSTEM_PROMPT =
   '你是一个运行在用户本机 Outlook 里的中文办公 AI 助手。回答要准确、简洁、实用，默认使用简体中文。';
 
 /** 把长文本截断到 maxChars 以内；超长时截断并在结果里标记 */

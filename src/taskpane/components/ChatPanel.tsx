@@ -7,7 +7,24 @@ import {
   buildSystemPrompt,
   type EmailContext,
 } from '../../shared/email.ts';
-import { displayReplyDraft, getOutlookMode, readEmailContext } from '../../office/outlook.ts';
+import {
+  buildDraftMessages,
+  buildEditMessages,
+  cleanEditResponse,
+  parseDraftResponse,
+  EDIT_ACTION_LABELS,
+  type ComposeContext,
+  type EditAction,
+} from '../../shared/compose.ts';
+import {
+  applyDraftToMail,
+  displayReplyDraft,
+  getOutlookMode,
+  readComposeContext,
+  readEmailContext,
+  replaceBodyText,
+  replaceSelectedText,
+} from '../../office/outlook.ts';
 import { streamChat } from '../api.ts';
 
 /** 对话区里的一条消息；error 为 true 表示这是错误提示（红色显示） */
@@ -29,6 +46,11 @@ const QUICK_ACTION_LABELS: Record<QuickAction, string> = {
   reply: '帮我生成回复',
 };
 
+/** 撰写模式下等待用户确认「应用」的修改 */
+type PendingApply =
+  | { type: 'draft'; subject: string; body: string }
+  | { type: 'edit'; target: 'selection' | 'body'; text: string; action: EditAction };
+
 /** 对话面板：邮件上下文条、快捷动作、模型下拉、消息列表、输入框与流式回复 */
 export function ChatPanel(props: {
   providers: SafeProvider[];
@@ -45,14 +67,18 @@ export function ChatPanel(props: {
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [replyStatus, setReplyStatus] = useState('');
+  const [composeCtx, setComposeCtx] = useState<ComposeContext | null>(null);
+  const [pendingApply, setPendingApply] = useState<PendingApply | null>(null);
+  const [composeHint, setComposeHint] = useState('');
+  const [applyStatus, setApplyStatus] = useState('');
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // 新消息出现时自动滚动到底部
+  // 新消息或预览出现时自动滚动到底部
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [messages, pendingApply]);
 
   // 组件卸载时中止进行中的请求
   useEffect(() => {
@@ -73,6 +99,20 @@ export function ChatPanel(props: {
       .finally(() => {
         if (!cancelled) setCtxLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [outlookMode]);
+
+  // 撰写模式下进入任务窗格时读取一次主题/收件人用于展示（选区在操作时再取最新值）
+  useEffect(() => {
+    if (outlookMode !== 'compose') return;
+    let cancelled = false;
+    readComposeContext()
+      .then((ctx) => {
+        if (!cancelled) setComposeCtx(ctx);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -170,6 +210,99 @@ export function ChatPanel(props: {
     await streamAssistant(apiMessages, action === 'reply' ? 'reply' : undefined);
   }
 
+  /** 撰写模式：按输入框里的要求起草邮件（主题 + 正文），生成预览等待确认 */
+  async function runDraft() {
+    if (streaming || !selectedProvider) return;
+    const instruction = input.trim();
+    if (!instruction) {
+      setComposeHint('请先在下方输入框写一句邮件要求，例如“通知同事周五停电检修”。');
+      return;
+    }
+    setComposeHint('');
+    setPendingApply(null);
+    setApplyStatus('');
+    setMessages((prev) => [...prev, { role: 'user', content: `起草邮件：${instruction}` }]);
+    setInput('');
+    const result = await streamAssistant(buildDraftMessages(instruction));
+    if (!result) return;
+    const parsed = parseDraftResponse(result);
+    if (parsed) {
+      setPendingApply({ type: 'draft', subject: parsed.subject, body: parsed.body });
+    } else {
+      setComposeHint('未能从回复中解析出“主题/正文”格式，可直接复制上面的内容。');
+    }
+  }
+
+  /** 撰写模式：润色/改写/扩写/缩短/翻译，优先作用于选中的文字，否则作用于全文 */
+  async function runEdit(action: EditAction) {
+    if (streaming || !selectedProvider) return;
+    let ctx: ComposeContext;
+    try {
+      ctx = await readComposeContext();
+      setComposeCtx(ctx);
+    } catch (err) {
+      setComposeHint(`读取邮件内容失败：${err instanceof Error ? err.message : String(err)}`);
+      return;
+    }
+    const useSelection = ctx.selectedText.trim().length > 0;
+    const sourceText = useSelection ? ctx.selectedText : ctx.body;
+    if (!sourceText.trim()) {
+      setComposeHint('当前邮件没有正文内容，无法处理。');
+      return;
+    }
+    const extra = input.trim() || undefined;
+    setComposeHint('');
+    setPendingApply(null);
+    setApplyStatus('');
+    if (extra) setInput('');
+    const targetLabel = useSelection ? '选中文字' : '正文';
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'user',
+        content: `${EDIT_ACTION_LABELS[action]}（${targetLabel}）${extra ? `：${extra}` : ''}`,
+      },
+    ]);
+    const result = await streamAssistant(buildEditMessages(action, sourceText, extra));
+    if (!result) return;
+    const cleaned = cleanEditResponse(result);
+    if (cleaned) {
+      setPendingApply({
+        type: 'edit',
+        target: useSelection ? 'selection' : 'body',
+        text: cleaned,
+        action,
+      });
+    } else {
+      setComposeHint('模型返回了空内容，请重试。');
+    }
+  }
+
+  /** 把预览中的邮件草稿或修改写回 Outlook（用户点「应用到邮件」后才执行） */
+  async function applyPending() {
+    if (!pendingApply) return;
+    setApplyStatus('');
+    try {
+      if (pendingApply.type === 'draft') {
+        await applyDraftToMail({ subject: pendingApply.subject, body: pendingApply.body });
+        setApplyStatus('已写入邮件主题和正文（可在 Outlook 中按 Ctrl+Z 尝试撤销）。');
+      } else if (pendingApply.target === 'selection') {
+        await replaceSelectedText(pendingApply.text);
+        setApplyStatus('已替换选中的文字（可在 Outlook 中按 Ctrl+Z 尝试撤销）。');
+      } else {
+        await replaceBodyText(pendingApply.text);
+        setApplyStatus('已替换邮件正文（可在 Outlook 中按 Ctrl+Z 尝试撤销）。');
+      }
+      setPendingApply(null);
+      // 写回后刷新上下文展示（主题/选区可能已变化）
+      readComposeContext()
+        .then((ctx) => setComposeCtx(ctx))
+        .catch(() => undefined);
+    } catch (err) {
+      setApplyStatus(`写入失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   /** 把生成的回复草稿填入 Outlook 回复窗 */
   async function applyReply(draft: string) {
     setReplyStatus('');
@@ -238,6 +371,57 @@ export function ChatPanel(props: {
         </div>
       )}
 
+      {outlookMode === 'compose' && (
+        <div className="mail-context">
+          {composeCtx ? (
+            <>
+              <div className="mail-subject" title={composeCtx.subject}>
+                {composeCtx.subject || '（无主题）'}
+              </div>
+              <div className="mail-meta">
+                {composeCtx.to.length > 0 ? `收件人：${composeCtx.to.join('；')}` : '尚未填写收件人'}
+                {composeCtx.selectedText ? ' · 已选中正文文字' : ''}
+              </div>
+            </>
+          ) : (
+            <span className="hint">撰写模式：可起草邮件或修改正文</span>
+          )}
+        </div>
+      )}
+
+      {outlookMode === 'compose' && (
+        <div className="quick-actions">
+          <button
+            type="button"
+            className="btn btn-chip"
+            disabled={streaming || !selectedProvider}
+            onClick={() => void runDraft()}
+            title="先在输入框写一句要求，再点这里起草"
+          >
+            起草邮件
+          </button>
+          {(Object.keys(EDIT_ACTION_LABELS) as EditAction[]).map((action) => (
+            <button
+              key={action}
+              type="button"
+              className="btn btn-chip"
+              disabled={streaming || !selectedProvider}
+              onClick={() => void runEdit(action)}
+              title={
+                action === 'translate'
+                  ? '中英互译：中文译英文，其他语言译简体中文'
+                  : '有选区时处理选中文字，无选区时处理全文'
+              }
+            >
+              {EDIT_ACTION_LABELS[action]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {composeHint && <p className="status error">{composeHint}</p>}
+      {applyStatus && <p className="status">{applyStatus}</p>}
+
       <div className="toolbar">
         {providers.length === 0 ? (
           <button type="button" className="btn btn-link" onClick={onOpenSettings}>
@@ -269,7 +453,7 @@ export function ChatPanel(props: {
               : outlookMode === 'read'
                 ? '可以直接用上方快捷按钮处理当前邮件，也可以在下方输入问题。'
                 : outlookMode === 'compose'
-                  ? '撰写模式的功能将在下一步接入；现在也可以先普通对话。'
+                  ? '撰写模式：可点上方快捷按钮修改邮件，或在下方写一句要求后点「起草邮件」。'
                   : '在下方输入内容开始对话。'}
           </p>
         )}
@@ -291,6 +475,44 @@ export function ChatPanel(props: {
           </div>
         ))}
         {replyStatus && <p className="status">{replyStatus}</p>}
+
+        {pendingApply && (
+          <div className="preview-card">
+            <div className="preview-title">
+              {pendingApply.type === 'draft'
+                ? '邮件草稿预览'
+                : pendingApply.target === 'selection'
+                  ? `选中文字（${EDIT_ACTION_LABELS[pendingApply.action]}）预览`
+                  : `正文（${EDIT_ACTION_LABELS[pendingApply.action]}）预览`}
+            </div>
+            {pendingApply.type === 'draft' ? (
+              <>
+                <div className="preview-label">主题：{pendingApply.subject}</div>
+                <div className="preview-body">{pendingApply.body}</div>
+              </>
+            ) : (
+              <div className="preview-body">{pendingApply.text}</div>
+            )}
+            <div className="preview-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={streaming}
+                onClick={() => void applyPending()}
+              >
+                应用到邮件
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={streaming}
+                onClick={() => setPendingApply(null)}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="composer">
