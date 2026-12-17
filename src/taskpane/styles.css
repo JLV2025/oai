@@ -140,15 +140,27 @@ body {
   font-size: 13px;
 }
 
+.bubble-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bubble-row.user {
+  align-items: flex-end;
+}
+
+.bubble-row.assistant {
+  align-items: flex-start;
+}
+
 .bubble.user {
-  align-self: flex-end;
   background: #0f766e;
   color: #ffffff;
   max-width: 90%;
 }
 
 .bubble.assistant {
-  align-self: flex-start;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   max-width: 100%;
@@ -158,6 +170,39 @@ body {
   color: #b91c1c;
   border-color: #fecaca;
   background: #fef2f2;
+}
+
+/* 当前邮件上下文条与快捷动作 */
+.mail-context {
+  background: #ecfdf5;
+  border: 1px solid #99f6e4;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mail-subject {
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-meta {
+  color: #475569;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .composer {
