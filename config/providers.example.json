@@ -1,0 +1,39 @@
+{
+  "providers": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek（云端）",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "apiKey": ""
+    },
+    {
+      "id": "qwen",
+      "name": "通义千问（云端）",
+      "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "model": "qwen-plus",
+      "apiKey": ""
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi（云端）",
+      "baseUrl": "https://api.moonshot.cn/v1",
+      "model": "moonshot-v1-8k",
+      "apiKey": ""
+    },
+    {
+      "id": "glm",
+      "name": "智谱 GLM（云端）",
+      "baseUrl": "https://open.bigmodel.cn/api/paas/v4",
+      "model": "glm-4-flash",
+      "apiKey": ""
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama（本地）",
+      "baseUrl": "http://localhost:11434/v1",
+      "model": "qwen2.5:7b",
+      "apiKey": ""
+    }
+  ]
+}

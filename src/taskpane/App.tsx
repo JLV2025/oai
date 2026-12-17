@@ -1,15 +1,27 @@
 import { useEffect, useState } from 'react';
+import type { SafeProvider } from '../shared/types.ts';
+import { fetchProviders } from './api.ts';
+import { ChatPanel } from './components/ChatPanel.tsx';
+import { SettingsPanel } from './components/SettingsPanel.tsx';
 
-/** 当前宿主环境状态，用于确认插件是否确实运行在 Outlook 中 */
-type HostStatus = string;
+/** 当前标签页：模型对话或设置 */
+type Tab = 'chat' | 'settings';
+
+/** 记住上次选择的提供方（localStorage 键名） */
+const SELECTED_PROVIDER_KEY = 'oai:selectedProvider';
 
 /**
- * 任务窗格根组件（骨架版）：
- * 只显示宿主连接状态与本机服务健康状态，后续任务再接入聊天和邮件读写。
+ * 任务窗格根组件：
+ * 头部显示宿主状态，下方为「对话」与「设置」两个标签页。
  */
 export function App() {
-  const [hostStatus, setHostStatus] = useState<HostStatus>('检测中…');
-  const [serverOk, setServerOk] = useState<boolean | null>(null);
+  const [hostStatus, setHostStatus] = useState('检测中…');
+  const [tab, setTab] = useState<Tab>('chat');
+  const [providers, setProviders] = useState<SafeProvider[]>([]);
+  const [providerId, setProviderId] = useState<string>(
+    () => localStorage.getItem(SELECTED_PROVIDER_KEY) ?? '',
+  );
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     // office.js 不可用时说明是在普通浏览器里预览页面
@@ -18,7 +30,6 @@ export function App() {
       return;
     }
     Office.onReady((info) => {
-      // HostType.Outlook 表示加载项正在 Outlook 宿主中运行
       setHostStatus(
         info.host === Office.HostType.Outlook
           ? '已在 Outlook 中连接'
@@ -28,36 +39,73 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    // 确认本机 Node 服务（同一端口）健康检查可用
-    fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('健康检查失败'))))
-      .then(() => setServerOk(true))
-      .catch(() => setServerOk(false));
+    // 首次加载提供方列表；若当前选中的 id 已不存在则自动选第一个
+    fetchProviders()
+      .then((list) => {
+        setProviders(list);
+        setProviderId((prev) => (list.some((p) => p.id === prev) ? prev : (list[0]?.id ?? '')));
+      })
+      .catch((err: unknown) => {
+        setLoadError(`读取模型配置失败：${err instanceof Error ? err.message : String(err)}`);
+      });
   }, []);
+
+  useEffect(() => {
+    if (providerId) localStorage.setItem(SELECTED_PROVIDER_KEY, providerId);
+  }, [providerId]);
+
+  /** 保存设置后同步内存列表，并修正当前选择 */
+  function handleSaved(saved: SafeProvider[]) {
+    setProviders(saved);
+    setProviderId((prev) => (saved.some((p) => p.id === prev) ? prev : (saved[0]?.id ?? '')));
+  }
 
   return (
     <main className="app">
       <header className="app-header">
-        <h1>AI 助手</h1>
-        <p className="subtitle">本机 Outlook 插件 · 骨架已就绪</p>
-      </header>
-
-      <section className="card">
-        <div className="row">
-          <span className="label">Office 宿主</span>
-          <span className="value">{hostStatus}</span>
-        </div>
-        <div className="row">
-          <span className="label">本机服务</span>
-          <span className="value">
-            {serverOk === null ? '检测中…' : serverOk ? '正常' : '无法连接（请确认 npm start 已运行）'}
+        <div className="title-row">
+          <h1>AI 助手</h1>
+          <span
+            className={`host-badge${hostStatus === '已在 Outlook 中连接' ? ' ok' : ''}`}
+            title={hostStatus}
+          >
+            {hostStatus === '已在 Outlook 中连接' ? 'Outlook' : '预览模式'}
           </span>
         </div>
-      </section>
+        <nav className="tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'chat'}
+            className={tab === 'chat' ? 'tab active' : 'tab'}
+            onClick={() => setTab('chat')}
+          >
+            对话
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'settings'}
+            className={tab === 'settings' ? 'tab active' : 'tab'}
+            onClick={() => setTab('settings')}
+          >
+            设置
+          </button>
+        </nav>
+      </header>
 
-      <section className="card placeholder">
-        <p>聊天、邮件总结与写回功能将在后续步骤接入。</p>
-      </section>
+      {loadError && <p className="status error">{loadError}</p>}
+
+      {tab === 'chat' ? (
+        <ChatPanel
+          providers={providers}
+          providerId={providerId}
+          onProviderChange={setProviderId}
+          onOpenSettings={() => setTab('settings')}
+        />
+      ) : (
+        <SettingsPanel providers={providers} onSaved={handleSaved} />
+      )}
     </main>
   );
 }

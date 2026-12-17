@@ -1,0 +1,100 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { streamChat, fetchProviders, saveProviders } from '../src/taskpane/api.ts';
+
+/** 用文本分片拼出可被 streamChat 读取的 SSE 响应 */
+function sseResponse(events: string[]): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const e of events) controller.enqueue(encoder.encode(e));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+/** 生成 JSON 响应 */
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('任务窗格 API 客户端', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('streamChat 按增量回调并返回完整文本，请求体包含 providerId 与 messages', async () => {
+    const fetchMock = vi.fn(async () =>
+      sseResponse([
+        'data: {"delta":"你"}\n\n',
+        'data: {"delta":"好"}\n\n',
+        'data: {"done":true}\n\n',
+      ]),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const deltas: string[] = [];
+    const messages = [{ role: 'user' as const, content: '打个招呼' }];
+    const full = await streamChat({
+      providerId: 'mock',
+      messages,
+      onDelta: (t) => deltas.push(t),
+    });
+
+    expect(full).toBe('你好');
+    expect(deltas).toEqual(['你', '好']);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/chat');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ providerId: 'mock', messages });
+  });
+
+  it('streamChat 遇到流中的 error 事件时抛出中文错误', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => sseResponse(['data: {"error":"密钥无效"}\n\n'])),
+    );
+    await expect(
+      streamChat({ providerId: 'mock', messages: [{ role: 'user', content: 'hi' }], onDelta: () => {} }),
+    ).rejects.toThrow('密钥无效');
+  });
+
+  it('streamChat 遇到非 2xx 响应时抛出服务端返回的错误信息', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: '未找到模型提供方：nope' }, 404)));
+    await expect(
+      streamChat({ providerId: 'nope', messages: [{ role: 'user', content: 'hi' }], onDelta: () => {} }),
+    ).rejects.toThrow('未找到模型提供方：nope');
+  });
+
+  it('fetchProviders 解析服务端返回的列表', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          providers: [
+            { id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', hasApiKey: true },
+          ],
+        }),
+      ),
+    );
+    const list = await fetchProviders();
+    expect(list).toHaveLength(1);
+    expect(list[0].hasApiKey).toBe(true);
+  });
+
+  it('saveProviders 以 PUT 提交 providers 数组', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ providers: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const input = [{ id: 'a', name: 'A', baseUrl: 'https://api.example.com/v1', model: 'm' }];
+    await saveProviders(input);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/providers');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(String(init.body))).toEqual({ providers: input });
+  });
+});
