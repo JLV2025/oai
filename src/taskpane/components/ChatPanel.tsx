@@ -5,6 +5,7 @@ import {
   buildReplyMessages,
   buildSummarizeMessages,
   buildSystemPrompt,
+  stripQuotedHistory,
   type EmailContext,
 } from '../../shared/email.ts';
 import {
@@ -63,6 +64,7 @@ export function ChatPanel(props: {
   const [emailCtx, setEmailCtx] = useState<EmailContext | null>(null);
   const [ctxLoading, setCtxLoading] = useState(outlookMode === 'read');
   const [ctxError, setCtxError] = useState('');
+  const [ignoreQuotes, setIgnoreQuotes] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
@@ -119,6 +121,13 @@ export function ChatPanel(props: {
   }, [outlookMode]);
 
   const selectedProvider = providers.find((p) => p.id === providerId);
+
+  // 根据“忽略引用历史”开关生成实际发给模型的邮件上下文
+  const effectiveEmail: EmailContext | null = emailCtx
+    ? ignoreQuotes
+      ? { ...emailCtx, body: stripQuotedHistory(emailCtx.body) }
+      : emailCtx
+    : null;
 
   /**
    * 追加上一条助手消息并流式接收回复。
@@ -188,22 +197,22 @@ export function ChatPanel(props: {
       .filter((m) => !m.error)
       .map((m) => ({ role: m.role, content: m.content }) as ChatMessage);
     await streamAssistant([
-      { role: 'system', content: buildSystemPrompt(emailCtx ?? undefined) },
+      { role: 'system', content: buildSystemPrompt(effectiveEmail ?? undefined) },
       ...history,
     ]);
   }
 
   /** 执行阅读模式快捷动作：总结 / 提取待办 / 生成回复 */
   async function runQuickAction(action: QuickAction) {
-    if (streaming || !selectedProvider || !emailCtx) return;
+    if (streaming || !selectedProvider || !effectiveEmail) return;
     const extraInstruction = input.trim();
     let apiMessages: ChatMessage[];
     if (action === 'summarize') {
-      apiMessages = buildSummarizeMessages(emailCtx);
+      apiMessages = buildSummarizeMessages(effectiveEmail);
     } else if (action === 'actionItems') {
-      apiMessages = buildActionItemsMessages(emailCtx);
+      apiMessages = buildActionItemsMessages(effectiveEmail);
     } else {
-      apiMessages = buildReplyMessages(emailCtx, extraInstruction || undefined);
+      apiMessages = buildReplyMessages(effectiveEmail, extraInstruction || undefined);
       if (extraInstruction) setInput('');
     }
     setMessages((prev) => [...prev, { role: 'user', content: QUICK_ACTION_LABELS[action] }]);
@@ -334,6 +343,14 @@ export function ChatPanel(props: {
                 {emailCtx.from}
                 {emailCtx.to.length > 0 ? ` → ${emailCtx.to.join('；')}` : ''}
               </div>
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={ignoreQuotes}
+                  onChange={(e) => setIgnoreQuotes(e.target.checked)}
+                />
+                忽略引用的历史邮件
+              </label>
             </>
           ) : (
             <span className="status error">{ctxError || '未能读取当前邮件'}</span>
@@ -460,7 +477,12 @@ export function ChatPanel(props: {
         {messages.map((m, index) => (
           <div key={index} className={`bubble-row ${m.role}`}>
             <div className={`bubble ${m.role}${m.error ? ' error' : ''}`}>
-              {m.content || (streaming && index === messages.length - 1 ? '正在思考…' : '')}
+              {m.content ||
+                (m.role === 'assistant'
+                  ? streaming && index === messages.length - 1
+                    ? '正在思考…'
+                    : '（已停止或没有返回内容）'
+                  : '')}
             </div>
             {m.kind === 'reply' && m.content && !m.error && (
               <button

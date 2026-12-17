@@ -24,11 +24,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `manifest.xml` — Outlook 经典 XML 加载项清单：Mailbox 1.3、`ReadWriteItem`、阅读态与撰写态功能区按钮，任务窗格地址 `https://localhost:3000/taskpane.html`。
 - `taskpane.html` — 任务窗格入口（加载 Office.js CDN + `src/taskpane/main.tsx`）。
-- `src/taskpane/` — React 界面（`App.tsx`、`styles.css`）；通过 Office.js `Office.context.mailbox.item` 读写当前邮件。
+- `src/taskpane/` — React 界面：`App.tsx`（标签页、模型选择）、`api.ts`（请求本机服务）、`components/ChatPanel.tsx`（阅读/撰写快捷动作、预览卡片）、`components/SettingsPanel.tsx`（模型提供方设置）、`presets.ts`。
+- `src/office/outlook.ts` — Outlook 适配层：判断阅读/撰写模式，读取邮件上下文（`readEmailContext`、`readComposeContext`），写回（`displayReplyDraft`、`applyDraftToMail`、`replaceBodyText`、`replaceSelectedText`）。
+- `src/shared/` — 纯逻辑（可单测）：`types.ts`、`sse.ts`（SSE 解析）、`email.ts`（邮件上下文/提示词/截断/引用清除/纯文本转 HTML）、`compose.ts`（起草与编辑提示词、草稿解析）。
 - `src/server/index.ts` — 本机 HTTPS 入口：用 `office-addin-dev-certs` 取受信任证书；`--prod` 时托管 `dist/`，否则把 Vite 挂成中间件（同一端口、同源，避免 CORS 与混合内容问题）。
-- `src/server/app.ts` — `createApp()`：API 路由（当前 `/api/health`）与可选静态托管；测试时直接挂临时 HTTP 服务。
-- `src/shared/`、`src/office/` — 规划放共享逻辑与 Outlook 适配层。
-- `tests/` — Vitest 单元测试（node 环境）。
+- `src/server/app.ts` — `createApp()`：API 路由（`/api/health`、`/api/providers`、`/api/providers/test`、`/api/chat`）与可选静态托管；测试时直接挂临时 HTTP 服务。
+- `src/server/providers.ts` / `chat.ts` — 提供方配置读写（Key 不回传前端，编辑时留空沿用旧 Key）与 OpenAI 兼容流式转发（对外统一事件：`delta` / `error` / `done`）。
+- `config/providers.example.json` — 提供方示例；实际配置为 `config/providers.json`（git 忽略，含 API Key）。
+- `docs/使用说明.md` — 安装、加载项加载、模型配置与使用说明。
+- `tests/` — Vitest 单元测试（node 环境，10 个文件）。
 - `public/assets/` — 功能区与加载项列表图标（由 `scripts/gen-icons.mjs` 生成）。
 
 ## 约定
