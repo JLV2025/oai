@@ -1,5 +1,8 @@
 import type { ChatMessage } from './types.ts';
-import { BASE_SYSTEM_PROMPT } from './email.ts';
+import { BASE_SYSTEM_PROMPT, DEFAULT_MAX_BODY_CHARS } from './email.ts';
+
+/** 撰写模式全文编辑的最大字数；超过时提示用户改用选区，避免输出被模型截断 */
+export const MAX_EDIT_CHARS = DEFAULT_MAX_BODY_CHARS;
 
 /** 撰写模式下从当前邮件读取到的上下文 */
 export interface ComposeContext {

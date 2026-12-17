@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SafeProvider } from '../shared/types.ts';
+import { getOutlookMode, type OutlookMode } from '../office/outlook.ts';
 import { fetchProviders } from './api.ts';
 import { ChatPanel } from './components/ChatPanel.tsx';
 import { SettingsPanel } from './components/SettingsPanel.tsx';
@@ -12,10 +13,15 @@ const SELECTED_PROVIDER_KEY = 'oai:selectedProvider';
 
 /**
  * 任务窗格根组件：
- * 头部显示宿主状态，下方为「对话」与「设置」两个标签页。
+ * 头部显示宿主状态，下方为「对话」与「设置」两个标签页（两个面板始终保持挂载，
+ * 切换标签不会丢失对话或未保存的设置草稿）。
+ * 宿主模式在 Office.onReady 之后判断，并监听 ItemChanged 事件以跟随用户切换邮件。
  */
 export function App() {
   const [hostStatus, setHostStatus] = useState('检测中…');
+  const [outlookMode, setOutlookMode] = useState<OutlookMode>('none');
+  const [officeReady, setOfficeReady] = useState(false);
+  const [itemVersion, setItemVersion] = useState(0);
   const [tab, setTab] = useState<Tab>('chat');
   const [providers, setProviders] = useState<SafeProvider[]>([]);
   const [providerId, setProviderId] = useState<string>(
@@ -35,8 +41,46 @@ export function App() {
           ? '已在 Outlook 中连接'
           : `已连接宿主：${info.host ?? '未知'}`,
       );
+      // Office 初始化完成之后再判断阅读/撰写模式，避免过早读取导致误判为 none
+      setOutlookMode(getOutlookMode());
+      setOfficeReady(true);
     });
   }, []);
+
+  useEffect(() => {
+    if (!officeReady) return;
+    // ItemChanged 属于 Mailbox 1.5+：旧客户端不支持时忽略，用户可用窗格里的「刷新」按钮
+    type OfficeWithEventType = typeof Office & {
+      EventType?: { ItemChanged?: Office.EventType };
+    };
+    const eventType = (Office as OfficeWithEventType).EventType?.ItemChanged;
+    let mailbox: Office.Mailbox | undefined;
+    try {
+      mailbox = Office.context?.mailbox;
+    } catch {
+      mailbox = undefined;
+    }
+    if (!mailbox || !eventType || typeof mailbox.addHandlerAsync !== 'function') return undefined;
+
+    const handler = () => {
+      // 用户切换到另一封邮件：重新判断模式、递增版本号，让任务窗格重新读取并清空旧对话
+      setOutlookMode(getOutlookMode());
+      setItemVersion((v) => v + 1);
+    };
+    try {
+      mailbox.addHandlerAsync(eventType, handler, () => undefined);
+    } catch {
+      return undefined;
+    }
+    return () => {
+      try {
+        // 按事件类型移除处理器（Office.js 的 removeHandlerAsync 不接受 handler 参数）
+        mailbox?.removeHandlerAsync(eventType, {}, () => undefined);
+      } catch {
+        // 卸载时清理失败不影响使用
+      }
+    };
+  }, [officeReady]);
 
   useEffect(() => {
     // 首次加载提供方列表；若当前选中的 id 已不存在则自动选第一个
@@ -58,6 +102,11 @@ export function App() {
   function handleSaved(saved: SafeProvider[]) {
     setProviders(saved);
     setProviderId((prev) => (saved.some((p) => p.id === prev) ? prev : (saved[0]?.id ?? '')));
+  }
+
+  /** 手动刷新当前邮件 */
+  function handleRefreshEmail() {
+    setItemVersion((v) => v + 1);
   }
 
   return (
@@ -96,16 +145,21 @@ export function App() {
 
       {loadError && <p className="status error">{loadError}</p>}
 
-      {tab === 'chat' ? (
+      {/* 两个面板都保持挂载、用 CSS 切换显示，避免切换标签时丢失对话与未保存的设置草稿 */}
+      <div className={tab === 'chat' ? 'tab-panel' : 'tab-panel hidden'}>
         <ChatPanel
           providers={providers}
           providerId={providerId}
           onProviderChange={setProviderId}
           onOpenSettings={() => setTab('settings')}
+          outlookMode={outlookMode}
+          itemVersion={itemVersion}
+          onRefreshEmail={handleRefreshEmail}
         />
-      ) : (
+      </div>
+      <div className={tab === 'settings' ? 'tab-panel' : 'tab-panel hidden'}>
         <SettingsPanel providers={providers} onSaved={handleSaved} />
-      )}
+      </div>
     </main>
   );
 }

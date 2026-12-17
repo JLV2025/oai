@@ -113,10 +113,12 @@ export async function proxyChat(
   res.flushHeaders();
 
   try {
+    // 上游因输出长度上限截断时会给出 finish_reason: "length"，需要提醒前端结果可能不完整
+    let truncated = false;
     for await (const data of readSseData(upstream.body)) {
       if (data === '[DONE]') break;
       let parsed: {
-        choices?: Array<{ delta?: { content?: unknown } }>;
+        choices?: Array<{ delta?: { content?: unknown }; finish_reason?: unknown }>;
         error?: { message?: string } | string;
       };
       try {
@@ -131,12 +133,19 @@ export async function proxyChat(
         res.write(`data: ${JSON.stringify({ error: msg })}\n\n`);
         break;
       }
-      const delta = parsed.choices?.[0]?.delta?.content;
+      const choice = parsed.choices?.[0];
+      if (choice?.finish_reason === 'length') {
+        truncated = true;
+      }
+      const delta = choice?.delta?.content;
       if (typeof delta === 'string' && delta.length > 0) {
         res.write(`data: ${JSON.stringify({ delta })}\n\n`);
       }
     }
     if (!res.writableEnded) {
+      if (truncated) {
+        res.write('data: {"truncated":true}\n\n');
+      }
       res.write('data: {"done":true}\n\n');
       res.end();
     }

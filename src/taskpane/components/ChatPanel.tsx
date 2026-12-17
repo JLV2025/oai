@@ -14,17 +14,18 @@ import {
   cleanEditResponse,
   parseDraftResponse,
   EDIT_ACTION_LABELS,
+  MAX_EDIT_CHARS,
   type ComposeContext,
   type EditAction,
 } from '../../shared/compose.ts';
 import {
   applyDraftToMail,
   displayReplyDraft,
-  getOutlookMode,
   readComposeContext,
   readEmailContext,
   replaceBodyText,
   replaceSelectedText,
+  type OutlookMode,
 } from '../../office/outlook.ts';
 import { streamChat } from '../api.ts';
 
@@ -49,8 +50,14 @@ const QUICK_ACTION_LABELS: Record<QuickAction, string> = {
 
 /** 撰写模式下等待用户确认「应用」的修改 */
 type PendingApply =
-  | { type: 'draft'; subject: string; body: string }
-  | { type: 'edit'; target: 'selection' | 'body'; text: string; action: EditAction };
+  | { type: 'draft'; subject: string; body: string; warning?: string }
+  | {
+      type: 'edit';
+      target: 'selection' | 'body';
+      text: string;
+      action: EditAction;
+      warning?: string;
+    };
 
 /** 对话面板：邮件上下文条、快捷动作、模型下拉、消息列表、输入框与流式回复 */
 export function ChatPanel(props: {
@@ -58,9 +65,22 @@ export function ChatPanel(props: {
   providerId: string;
   onProviderChange: (id: string) => void;
   onOpenSettings: () => void;
+  /** 当前 Outlook 模式（由 App 在 Office.onReady 之后判断并随 ItemChanged 更新） */
+  outlookMode: OutlookMode;
+  /** 当前邮件版本号；每次切换邮件/手动刷新时递增，触发重新读取并清空旧对话 */
+  itemVersion: number;
+  /** 手动重新读取当前邮件 */
+  onRefreshEmail: () => void;
 }) {
-  const { providers, providerId, onProviderChange, onOpenSettings } = props;
-  const [outlookMode] = useState(() => getOutlookMode());
+  const {
+    providers,
+    providerId,
+    onProviderChange,
+    onOpenSettings,
+    outlookMode,
+    itemVersion,
+    onRefreshEmail,
+  } = props;
   const [emailCtx, setEmailCtx] = useState<EmailContext | null>(null);
   const [ctxLoading, setCtxLoading] = useState(outlookMode === 'read');
   const [ctxError, setCtxError] = useState('');
@@ -87,38 +107,50 @@ export function ChatPanel(props: {
     return () => abortRef.current?.abort();
   }, []);
 
-  // 阅读模式下进入任务窗格时自动读取当前邮件上下文
+  // 邮件切换（ItemChanged / 手动刷新）或宿主模式变化时：中止旧请求、清空旧对话、重新读取当前邮件
   useEffect(() => {
-    if (outlookMode !== 'read') return;
-    let cancelled = false;
-    readEmailContext()
-      .then((ctx) => {
-        if (!cancelled) setEmailCtx(ctx);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setCtxError(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (!cancelled) setCtxLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [outlookMode]);
+    abortRef.current?.abort();
+    setMessages([]);
+    setPendingApply(null);
+    setReplyStatus('');
+    setApplyStatus('');
+    setComposeHint('');
 
-  // 撰写模式下进入任务窗格时读取一次主题/收件人用于展示（选区在操作时再取最新值）
-  useEffect(() => {
-    if (outlookMode !== 'compose') return;
-    let cancelled = false;
-    readComposeContext()
-      .then((ctx) => {
-        if (!cancelled) setComposeCtx(ctx);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [outlookMode]);
+    if (outlookMode === 'read') {
+      let cancelled = false;
+      setCtxLoading(true);
+      setEmailCtx(null);
+      setCtxError('');
+      readEmailContext()
+        .then((ctx) => {
+          if (!cancelled) setEmailCtx(ctx);
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) setCtxError(err instanceof Error ? err.message : String(err));
+        })
+        .finally(() => {
+          if (!cancelled) setCtxLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (outlookMode === 'compose') {
+      // 撰写模式先读取一次主题/收件人用于展示（选区在操作时再取最新值）
+      let cancelled = false;
+      setComposeCtx(null);
+      readComposeContext()
+        .then((ctx) => {
+          if (!cancelled) setComposeCtx(ctx);
+        })
+        .catch(() => undefined);
+      return () => {
+        cancelled = true;
+      };
+    }
+    return undefined;
+  }, [outlookMode, itemVersion]);
 
   const selectedProvider = providers.find((p) => p.id === providerId);
 
@@ -132,8 +164,13 @@ export function ChatPanel(props: {
   /**
    * 追加上一条助手消息并流式接收回复。
    * 返回模型输出的完整文本；出错时在对话区显示错误气泡并返回空字符串。
+   * onTruncated 在模型输出因长度上限被截断时调用。
    */
-  async function streamAssistant(apiMessages: ChatMessage[], kind?: 'reply'): Promise<string> {
+  async function streamAssistant(
+    apiMessages: ChatMessage[],
+    kind?: 'reply',
+    onTruncated?: () => void,
+  ): Promise<string> {
     if (!selectedProvider) return '';
     const controller = new AbortController();
     abortRef.current = controller;
@@ -148,7 +185,6 @@ export function ChatPanel(props: {
         messages: apiMessages,
         signal: controller.signal,
         onDelta: (delta) => {
-          full += delta;
           setMessages((prev) => {
             const copy = [...prev];
             const last = copy[copy.length - 1];
@@ -158,6 +194,7 @@ export function ChatPanel(props: {
             return copy;
           });
         },
+        onTruncated,
       });
       return full;
     } catch (err) {
@@ -232,11 +269,21 @@ export function ChatPanel(props: {
     setApplyStatus('');
     setMessages((prev) => [...prev, { role: 'user', content: `起草邮件：${instruction}` }]);
     setInput('');
-    const result = await streamAssistant(buildDraftMessages(instruction));
+    let truncated = false;
+    const result = await streamAssistant(buildDraftMessages(instruction), undefined, () => {
+      truncated = true;
+    });
     if (!result) return;
     const parsed = parseDraftResponse(result);
     if (parsed) {
-      setPendingApply({ type: 'draft', subject: parsed.subject, body: parsed.body });
+      setPendingApply({
+        type: 'draft',
+        subject: parsed.subject,
+        body: parsed.body,
+        warning: truncated
+          ? '模型输出达到长度上限，结果可能不完整，请检查后再决定是否应用。'
+          : undefined,
+      });
     } else {
       setComposeHint('未能从回复中解析出“主题/正文”格式，可直接复制上面的内容。');
     }
@@ -259,6 +306,13 @@ export function ChatPanel(props: {
       setComposeHint('当前邮件没有正文内容，无法处理。');
       return;
     }
+    // 全文过长时拒绝处理，避免模型输出被截断后把残缺内容写回整篇正文
+    if (!useSelection && sourceText.length > MAX_EDIT_CHARS) {
+      setComposeHint(
+        `正文较长（${sourceText.length} 字），为避免结果被截断，请先选中要处理的段落再点「${EDIT_ACTION_LABELS[action]}」。`,
+      );
+      return;
+    }
     const extra = input.trim() || undefined;
     setComposeHint('');
     setPendingApply(null);
@@ -272,7 +326,14 @@ export function ChatPanel(props: {
         content: `${EDIT_ACTION_LABELS[action]}（${targetLabel}）${extra ? `：${extra}` : ''}`,
       },
     ]);
-    const result = await streamAssistant(buildEditMessages(action, sourceText, extra));
+    let truncated = false;
+    const result = await streamAssistant(
+      buildEditMessages(action, sourceText, extra),
+      undefined,
+      () => {
+        truncated = true;
+      },
+    );
     if (!result) return;
     const cleaned = cleanEditResponse(result);
     if (cleaned) {
@@ -281,6 +342,9 @@ export function ChatPanel(props: {
         target: useSelection ? 'selection' : 'body',
         text: cleaned,
         action,
+        warning: truncated
+          ? '模型输出达到长度上限，结果可能不完整，请检查后再决定是否应用。'
+          : undefined,
       });
     } else {
       setComposeHint('模型返回了空内容，请重试。');
@@ -336,8 +400,19 @@ export function ChatPanel(props: {
             <span className="hint">正在读取当前邮件…</span>
           ) : emailCtx ? (
             <>
-              <div className="mail-subject" title={emailCtx.subject}>
-                {emailCtx.subject || '（无主题）'}
+              <div className="mail-subject-row">
+                <div className="mail-subject" title={emailCtx.subject}>
+                  {emailCtx.subject || '（无主题）'}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-link refresh-btn"
+                  onClick={onRefreshEmail}
+                  disabled={streaming}
+                  title="重新读取当前邮件"
+                >
+                  刷新
+                </button>
               </div>
               <div className="mail-meta">
                 {emailCtx.from}
@@ -392,8 +467,19 @@ export function ChatPanel(props: {
         <div className="mail-context">
           {composeCtx ? (
             <>
-              <div className="mail-subject" title={composeCtx.subject}>
-                {composeCtx.subject || '（无主题）'}
+              <div className="mail-subject-row">
+                <div className="mail-subject" title={composeCtx.subject}>
+                  {composeCtx.subject || '（无主题）'}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-link refresh-btn"
+                  onClick={onRefreshEmail}
+                  disabled={streaming}
+                  title="重新读取当前邮件"
+                >
+                  刷新
+                </button>
               </div>
               <div className="mail-meta">
                 {composeCtx.to.length > 0 ? `收件人：${composeCtx.to.join('；')}` : '尚未填写收件人'}
@@ -515,6 +601,7 @@ export function ChatPanel(props: {
             ) : (
               <div className="preview-body">{pendingApply.text}</div>
             )}
+            {pendingApply.warning && <p className="status error">{pendingApply.warning}</p>}
             <div className="preview-actions">
               <button
                 type="button"

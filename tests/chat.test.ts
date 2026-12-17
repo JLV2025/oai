@@ -8,7 +8,7 @@ import { createApp } from '../src/server/app.ts';
 import { saveProviders } from '../src/server/providers.ts';
 
 /** 启动一个模拟的 OpenAI 兼容上游服务，记录收到的请求体以便断言 */
-async function startMockUpstream(options: { failWith?: number } = {}) {
+async function startMockUpstream(options: { failWith?: number; finishLength?: boolean } = {}) {
   const requests: Array<{ path: string; auth?: string; body: any }> = [];
   const server = http.createServer((req, res) => {
     let raw = '';
@@ -28,6 +28,12 @@ async function startMockUpstream(options: { failWith?: number } = {}) {
         const chunks = ['你', '好'];
         for (const text of chunks) {
           res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
+        }
+        if (options.finishLength) {
+          // 模拟模型输出触达长度上限：finish_reason 为 length
+          res.write(
+            `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'length' }] })}\n\n`,
+          );
         }
         res.write('data: [DONE]\n\n');
         res.end();
@@ -74,7 +80,7 @@ describe('模型代理 API', () => {
   });
 
   /** 准备临时配置 + 模拟上游，返回应用与上游记录 */
-  async function setup(options: { failWith?: number } = {}) {
+  async function setup(options: { failWith?: number; finishLength?: boolean } = {}) {
     const dir = await mkdtemp(join(tmpdir(), 'oai-chat-'));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
     const providersPath = join(dir, 'providers.json');
@@ -113,6 +119,23 @@ describe('模型代理 API', () => {
     expect(upstream.requests[0].auth).toBe('Bearer test-key');
     expect(upstream.requests[0].body.model).toBe('mock-model');
     expect(upstream.requests[0].body.stream).toBe(true);
+  });
+
+  it('上游因长度上限截断输出时，在 done 之前发送 truncated 事件', async () => {
+    const { app } = await setup({ finishLength: true });
+    const res = await fetch(`${app.baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ providerId: 'mock', messages: [{ role: 'user', content: '你好' }] }),
+    });
+    expect(res.status).toBe(200);
+    const events = parseEvents(await res.text());
+    expect(events).toEqual([
+      { delta: '你' },
+      { delta: '好' },
+      { truncated: true },
+      { done: true },
+    ]);
   });
 
   it('未知的提供方返回 404 中文错误', async () => {

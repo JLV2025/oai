@@ -65,6 +65,8 @@ export interface StreamChatOptions {
   signal?: AbortSignal;
   /** 每收到一段增量文本就回调一次 */
   onDelta: (text: string) => void;
+  /** 当模型输出因长度上限被截断时回调（结果可能不完整） */
+  onTruncated?: () => void;
 }
 
 /**
@@ -84,13 +86,22 @@ export async function streamChat(options: StreamChatOptions): Promise<string> {
 
   let full = '';
   for await (const data of readSseData(resp.body)) {
-    let event: { delta?: string; done?: boolean; error?: string };
+    let event: { delta?: string; done?: boolean; error?: string; truncated?: boolean };
     try {
-      event = JSON.parse(data) as { delta?: string; done?: boolean; error?: string };
+      event = JSON.parse(data) as {
+        delta?: string;
+        done?: boolean;
+        error?: string;
+        truncated?: boolean;
+      };
     } catch {
       continue;
     }
     if (event.error) throw new Error(event.error);
+    if (event.truncated) {
+      options.onTruncated?.();
+      continue;
+    }
     if (event.done) break;
     if (typeof event.delta === 'string' && event.delta.length > 0) {
       full += event.delta;

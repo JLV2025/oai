@@ -32,7 +32,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `src/server/providers.ts` / `chat.ts` — 提供方配置读写（Key 不回传前端，编辑时留空沿用旧 Key）与 OpenAI 兼容流式转发（对外统一事件：`delta` / `error` / `done`）。
 - `config/providers.example.json` — 提供方示例；实际配置为 `config/providers.json`（git 忽略，含 API Key）。
 - `docs/使用说明.md` — 安装、加载项加载、模型配置与使用说明。
-- `tests/` — Vitest 单元测试（node 环境，10 个文件）。
+- `tests/` — Vitest 单元测试（node 环境 + jsdom 组件交互测试，11 个文件）：服务端/配置/SSE/提示词/Outlook 适配层/界面状态机。
 - `public/assets/` — 功能区与加载项列表图标（由 `scripts/gen-icons.mjs` 生成）。
 
 ## 约定

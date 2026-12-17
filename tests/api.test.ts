@@ -54,6 +54,30 @@ describe('任务窗格 API 客户端', () => {
     expect(JSON.parse(String(init.body))).toEqual({ providerId: 'mock', messages });
   });
 
+  it('streamChat 收到 truncated 事件时回调 onTruncated', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        sseResponse([
+          'data: {"delta":"你"}\n\n',
+          'data: {"truncated":true}\n\n',
+          'data: {"done":true}\n\n',
+        ]),
+      ),
+    );
+    let truncated = false;
+    const full = await streamChat({
+      providerId: 'mock',
+      messages: [{ role: 'user', content: 'hi' }],
+      onDelta: () => {},
+      onTruncated: () => {
+        truncated = true;
+      },
+    });
+    expect(full).toBe('你');
+    expect(truncated).toBe(true);
+  });
+
   it('streamChat 遇到流中的 error 事件时抛出中文错误', async () => {
     vi.stubGlobal(
       'fetch',
