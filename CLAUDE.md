@@ -11,6 +11,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 常用命令
 
 - `npm install` — 安装依赖
+- `start.bat` — 源码目录手动启动脚本（双击运行）：检查/安装依赖、缺 dist 则构建、缺 `config/providers.json` 则从示例复制，然后 `npm start`。**文件编码为 GBK（CRLF）**，Windows 控制台代码页 936 下中文才不乱码；修改时请保持编码，不要加 BOM。
+- `npm run build:installer` — 生成 Windows 安装包 `installer/output/OAI-Setup-<version>.exe`（需本机装 Inno Setup 6；脚本 `scripts/build-installer.mjs` 会构建前端、在 `.build/install` 组装运行时目录并安装生产依赖、在 3199 端口冒烟验证后调用 ISCC）。安装版与 `start.bat`/`npm start` 不能同时运行（都占 3000 端口）。
 - `npm run dev` — 启动本机 HTTPS 服务（开发模式，Vite 热更新），任务窗格地址 `https://localhost:3000/taskpane.html`
 - `npm run build` → `npm start` — 构建并以正式模式启动（托管 `dist/`）
 - `npm test` — Vitest 单元测试（`tests/`）
@@ -23,6 +25,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 架构
 
 - `manifest.xml` — Outlook 经典 XML 加载项清单：Mailbox 1.3、`ReadWriteItem`、阅读态与撰写态功能区按钮，任务窗格地址 `https://localhost:3000/taskpane.html`。
+- `installer/` — `oai.iss`（Inno Setup 脚本：默认装到 `{localappdata}\Programs\OAI`，检测 Node.js ≥ 24，开机自启快捷方式，升级/卸载时调用 `stop-service.ps1`，保留 `config/providers.json`）、`ChineseSimplified.isl`、`oai.ico`（由 `scripts/gen-icons.mjs` 生成）、`output/`（构建产物，git 忽略）。
+- `scripts/launch-hidden.vbs` / `scripts/stop-service.ps1` — 安装版后台启动服务（日志写到 `logs\server.log`）与按安装目录精准停止服务。
 - `taskpane.html` — 任务窗格入口（加载 Office.js CDN + `src/taskpane/main.tsx`）。
 - `src/taskpane/` — React 界面：`App.tsx`（标签页、模型选择）、`api.ts`（请求本机服务）、`components/ChatPanel.tsx`（阅读/撰写快捷动作、预览卡片）、`components/SettingsPanel.tsx`（模型提供方设置）、`presets.ts`。
 - `src/office/outlook.ts` — Outlook 适配层：判断阅读/撰写模式，读取邮件上下文（`readEmailContext`、`readComposeContext`），写回（`displayReplyDraft`、`applyDraftToMail`、`replaceBodyText`、`replaceSelectedText`）。

@@ -3,3 +3,6 @@ dist/
 config/providers.json
 .superpowers/
 *.log
+
+.build/
+installer/output/

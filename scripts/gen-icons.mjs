@@ -115,9 +115,45 @@ function makePng(size) {
   ]);
 }
 
+/**
+ * 生成 Windows ICO 文件：每个尺寸直接内嵌 PNG 数据（Vista 及以上支持）。
+ * 用于安装包、开始菜单与桌面快捷方式图标。
+ */
+function makeIco(sizes) {
+  const images = sizes.map((size) => makePng(size));
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // 保留字段
+  header.writeUInt16LE(1, 2); // 类型 1 = 图标
+  header.writeUInt16LE(images.length, 4);
+
+  const entries = [];
+  let offset = 6 + images.length * 16;
+  sizes.forEach((size, index) => {
+    const img = images[index];
+    const entry = Buffer.alloc(16);
+    entry[0] = size >= 256 ? 0 : size; // 宽度
+    entry[1] = size >= 256 ? 0 : size; // 高度
+    entry[2] = 0; // 调色板数量
+    entry[3] = 0; // 保留
+    entry.writeUInt16LE(1, 4); // 色彩平面
+    entry.writeUInt16LE(32, 6); // 位深
+    entry.writeUInt32LE(img.length, 8); // 图像数据长度
+    entry.writeUInt32LE(offset, 12); // 图像数据偏移
+    offset += img.length;
+    entries.push(entry);
+  });
+  return Buffer.concat([header, ...entries, ...images]);
+}
+
 mkdirSync(OUT_DIR, { recursive: true });
 for (const size of [16, 32, 64, 80, 128]) {
   const file = resolve(OUT_DIR, `icon-${size}.png`);
   writeFileSync(file, makePng(size));
   console.log(`已生成 ${file}`);
 }
+
+// 安装包与快捷方式使用的 ico
+const icoPath = resolve(ROOT, 'installer/oai.ico');
+mkdirSync(dirname(icoPath), { recursive: true });
+writeFileSync(icoPath, makeIco([16, 32, 48, 64, 128]));
+console.log(`已生成 ${icoPath}`);
