@@ -2,7 +2,7 @@
 ; 说明：用 UTF-8 BOM 保存；构建入口为 scripts/build-installer.mjs
 
 #define MyAppName "Outlook AI 助手"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.1.1"
 #define MyAppPublisher "JLV2025"
 
 [Setup]
@@ -41,12 +41,14 @@ Source: "..\.build\install\config\providers.example.json"; DestDir: "{app}\confi
 
 [Icons]
 Name: "{group}\启动 AI 助手服务"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\launch-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\oai.ico"
+Name: "{group}\① 打开 Outlook 加载项页面（添加插件）"; Filename: "https://aka.ms/olksideload"; IconFilename: "{app}\oai.ico"
 Name: "{group}\使用说明"; Filename: "{app}\docs\使用说明.md"
 Name: "{group}\卸载 {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\AI 助手服务"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\launch-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\oai.ico"
 Name: "{userstartup}\AI 助手服务"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\launch-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\oai.ico"; Tasks: autostart
 
 [Run]
+Filename: "https://aka.ms/olksideload"; Description: "打开 Outlook 加载项页面（下一步：My add-ins → Add from File 选择 manifest.xml）"; Flags: shellexec nowait postinstall skipifsilent
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\launch-hidden.vbs"""; WorkingDir: "{app}"; Description: "立即启动本机 AI 助手服务"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
@@ -120,9 +122,12 @@ begin
   if (CurStep = ssPostInstall) and (not WizardSilent) then
   begin
     MsgBox('安装完成！' + #13#10#13#10 +
-      '1. 本机服务已启动，并且已设置为登录 Windows 后自动启动（日志在安装目录 logs\server.log）。' + #13#10 +
-      '2. 首次使用请在 Outlook 里加载插件：打开「文件 → 管理加载项 → 我的加载项 → 自定义加载项 → 从文件添加」，选择：' + #13#10 +
+      '1. 本机服务已启动，并设置为登录 Windows 后自动启动（日志：安装目录 logs\server.log）。' + #13#10 +
+      '2. 添加 Outlook 插件（只需一次）：在浏览器打开 https://aka.ms/olksideload 并登录 Outlook 邮箱，' +
+      '点击 My add-ins → Custom Add-ins → Add a custom add-in → Add from File…，选择：' + #13#10 +
       ExpandConstant('{app}\manifest.xml') + #13#10 +
-      '3. 在任务窗格「设置」里填写模型 API Key（或配置本地 Ollama）。详细步骤见开始菜单里的「使用说明」。', mbInformation, MB_OK);
+      '   也可以在 Outlook 网页版任意邮件的 … → Get Add-ins 打开同一窗口；添加后重启桌面版 Outlook。' + #13#10 +
+      '   注意：不要走“文件 → 选项 → 加载项 → COM 加载项”，那会报 not a valid Office add-in。' + #13#10 +
+      '3. 点功能区「AI 助手」打开任务窗格 →「设置」→ 填写模型 API Key → 测试连接 → 保存设置。', mbInformation, MB_OK);
   end;
 end;

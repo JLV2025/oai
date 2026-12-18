@@ -24,6 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 架构
 
+- `README.md` — 面向用户的说明：3 步安装（安装包 → 用 `https://aka.ms/olksideload` 网页对话框添加 `manifest.xml` → 设置 API Key）、功能与常见问题。
 - `manifest.xml` — Outlook 经典 XML 加载项清单：Mailbox 1.3、`ReadWriteItem`、阅读态与撰写态功能区按钮，任务窗格地址 `https://localhost:3000/taskpane.html`。
 - `installer/` — `oai.iss`（Inno Setup 脚本：默认装到 `{localappdata}\Programs\OAI`，检测 Node.js ≥ 24，开机自启快捷方式，升级/卸载时调用 `stop-service.ps1`，保留 `config/providers.json`）、`ChineseSimplified.isl`、`oai.ico`（由 `scripts/gen-icons.mjs` 生成）、`output/`（构建产物，git 忽略）。
 - `scripts/launch-hidden.vbs` / `scripts/stop-service.ps1` — 安装版后台启动服务（日志写到 `logs\server.log`）与按安装目录精准停止服务。
