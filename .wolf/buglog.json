@@ -1,0 +1,570 @@
+{
+  "version": 1,
+  "bugs": [
+    {
+      "id": "bug-001",
+      "timestamp": "2026-12-18T01:15:45.684Z",
+      "error_message": "Significant refactor of ",
+      "file": "docs/使用说明.md",
+      "root_cause": "8 lines replaced/restructured",
+      "fix": "Rewrote 10→6 lines (8 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-18T01:15:45.684Z"
+    },
+    {
+      "id": "bug-002",
+      "timestamp": "2026-12-18T01:59:52.629Z",
+      "error_message": "Significant refactor of ",
+      "file": "docs/使用说明.md",
+      "root_cause": "9 lines replaced/restructured",
+      "fix": "Rewrote 17→36 lines (9 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-18T01:59:52.629Z"
+    },
+    {
+      "id": "bug-003",
+      "timestamp": "2026-12-18T02:00:08.293Z",
+      "error_message": "Incorrect value in code",
+      "file": "CLAUDE.md",
+      "root_cause": "Had `manifest.xml`",
+      "fix": "Changed to `README.md`",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-18T02:00:08.293Z"
+    },
+    {
+      "id": "bug-004",
+      "timestamp": "2026-12-21T02:30:22.185Z",
+      "error_message": "Incorrect value in code",
+      "file": "src/taskpane/api.ts",
+      "root_cause": "Had '../shared/sse.ts'",
+      "fix": "Changed to '../shared/background.ts'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:30:22.185Z"
+    },
+    {
+      "id": "bug-005",
+      "timestamp": "2026-12-21T02:30:26.413Z",
+      "error_message": "Missing await",
+      "file": "src/taskpane/api.ts",
+      "root_cause": "Async call without await — returned Promise instead of value",
+      "fix": "Added await to async call",
+      "tags": [
+        "auto-detected",
+        "async-fix",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:30:26.413Z"
+    },
+    {
+      "id": "bug-006",
+      "timestamp": "2026-12-21T02:30:29.943Z",
+      "error_message": "Missing error handling in getOffice",
+      "file": "src/office/outlook.ts",
+      "root_cause": "Code path had no error handling — exceptions would propagate uncaught",
+      "fix": "Added try/catch block",
+      "tags": [
+        "auto-detected",
+        "error-handling",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:30:29.943Z"
+    },
+    {
+      "id": "bug-007",
+      "timestamp": "2026-12-21T02:30:58.999Z",
+      "error_message": "Missing error handling in unknown",
+      "file": "src/server/app.ts",
+      "root_cause": "Code path had no error handling — exceptions would propagate uncaught",
+      "fix": "Added try/catch block",
+      "tags": [
+        "auto-detected",
+        "error-handling",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:30:58.999Z"
+    },
+    {
+      "id": "bug-008",
+      "timestamp": "2026-12-21T02:32:01.687Z",
+      "error_message": "CSS fix: align-items, gap",
+      "file": "src/taskpane/styles.css",
+      "root_cause": "align-items: center → flex-start; gap: 4px → 3px",
+      "fix": "Changed align-items: center → flex-start; gap: 4px → 3px",
+      "tags": [
+        "auto-detected",
+        "style-fix",
+        "css"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:32:01.687Z"
+    },
+    {
+      "id": "bug-009",
+      "timestamp": "2026-12-21T02:32:20.257Z",
+      "error_message": "Type error",
+      "file": "tests/ui.test.tsx",
+      "root_cause": "Missing or incorrect type annotation",
+      "fix": "Added type assertion/annotation",
+      "tags": [
+        "auto-detected",
+        "type-fix",
+        "tsx"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:32:20.257Z"
+    },
+    {
+      "id": "bug-010",
+      "timestamp": "2026-12-21T02:34:20.628Z",
+      "error_message": "Significant refactor of ",
+      "file": "README.md",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 5→10 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:34:20.628Z"
+    },
+    {
+      "id": "bug-011",
+      "timestamp": "2026-12-21T02:34:23.877Z",
+      "error_message": "Significant refactor of ",
+      "file": "docs/使用说明.md",
+      "root_cause": "4 lines replaced/restructured",
+      "fix": "Rewrote 17→24 lines (4 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:34:23.877Z"
+    },
+    {
+      "id": "bug-012",
+      "timestamp": "2026-12-21T02:34:38.498Z",
+      "error_message": "Significant refactor of ",
+      "file": "CLAUDE.md",
+      "root_cause": "3 lines replaced/restructured",
+      "fix": "Rewrote 4→4 lines (3 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:34:38.498Z"
+    },
+    {
+      "id": "bug-013",
+      "timestamp": "2026-12-21T02:35:53.744Z",
+      "error_message": "Wrong reference: async should be timeout",
+      "file": "tests/outlook-search.test.ts",
+      "root_cause": "Used \"async\" instead of \"timeout\"",
+      "fix": "Changed async → timeout",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T02:35:53.744Z"
+    },
+    {
+      "id": "bug-014",
+      "timestamp": "2026-12-21T03:19:19.580Z",
+      "error_message": "Incorrect value in code",
+      "file": "package.json",
+      "root_cause": "Had \"office-addin-manifest validate manifest.xml\"",
+      "fix": "Changed to \"office-addin-manifest validate manifest.xml && of",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "json"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:19:19.580Z"
+    },
+    {
+      "id": "bug-015",
+      "timestamp": "2026-12-21T03:19:23.151Z",
+      "error_message": "Incorrect value in code",
+      "file": "scripts/build-installer.mjs",
+      "root_cause": "Had 'docs/使用说明.md'",
+      "fix": "Changed to 'manifest-office.xml'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "mjs"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:19:23.151Z"
+    },
+    {
+      "id": "bug-016",
+      "timestamp": "2026-12-21T03:22:32.687Z",
+      "error_message": "Wrong reference: unknown should be string",
+      "file": "tests/excel.test.ts",
+      "root_cause": "Used \"unknown\" instead of \"string\"",
+      "fix": "Changed unknown → string",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:22:32.687Z"
+    },
+    {
+      "id": "bug-017",
+      "timestamp": "2026-12-21T03:23:31.725Z",
+      "error_message": "CSS fix: body",
+      "file": "src/taskpane/components/OfficePanel.tsx",
+      "root_cause": "body: React.ReactNode = null → ReactNode = null",
+      "fix": "Changed body: React.ReactNode = null → ReactNode = null",
+      "tags": [
+        "auto-detected",
+        "style-fix",
+        "tsx"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:23:31.725Z"
+    },
+    {
+      "id": "bug-018",
+      "timestamp": "2026-12-21T03:25:18.070Z",
+      "error_message": "Incorrect value in code",
+      "file": "tests/office-ui.test.tsx",
+      "root_cause": "Had '只有一列\\t多出来的列\\n第二行\\t数据'",
+      "fix": "Changed to '只有一列\\t多出来的列\\t第三列\\n第二行\\t数据\\t更多'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "tsx"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:25:18.070Z"
+    },
+    {
+      "id": "bug-019",
+      "timestamp": "2026-12-21T03:28:37.022Z",
+      "error_message": "Wrong return value",
+      "file": "src/office/excel.ts",
+      "root_cause": "Was returning: E.run(async (context) => {",
+      "fix": "Now returns: await E.run(async (context) => {",
+      "tags": [
+        "auto-detected",
+        "return-value",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:28:37.022Z"
+    },
+    {
+      "id": "bug-020",
+      "timestamp": "2026-12-21T03:28:48.204Z",
+      "error_message": "Missing error handling in unknown",
+      "file": "src/office/excel.ts",
+      "root_cause": "Code path had no error handling — exceptions would propagate uncaught",
+      "fix": "Added try/catch block",
+      "tags": [
+        "auto-detected",
+        "error-handling",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:28:48.204Z"
+    },
+    {
+      "id": "bug-021",
+      "timestamp": "2026-12-21T03:28:51.520Z",
+      "error_message": "Incorrect value in code",
+      "file": "package.json",
+      "root_cause": "Had \"本机自用的 Outlook AI 助手加载项（Office.js 任务窗格 + 本机 Node H",
+      "fix": "Changed to \"本机自用的 Office AI 助手加载项（Outlook / Word / Excel / Po",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "json"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:28:51.520Z"
+    },
+    {
+      "id": "bug-022",
+      "timestamp": "2026-12-21T03:29:10.767Z",
+      "error_message": "Missing await",
+      "file": "tests/excel.test.ts",
+      "root_cause": "Async call without await — returned Promise instead of value",
+      "fix": "Added await to async call",
+      "tags": [
+        "auto-detected",
+        "async-fix",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:29:10.767Z"
+    },
+    {
+      "id": "bug-023",
+      "timestamp": "2026-12-21T03:30:22.552Z",
+      "error_message": "Incorrect value in code",
+      "file": "CLAUDE.md",
+      "root_cause": "Had `C:\\Users\\jingl\\.claude\\plans\\copilot-office-offic",
+      "fix": "Changed to `manifest.xml`",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 2,
+      "last_seen": "2026-12-21T03:30:29.383Z"
+    },
+    {
+      "id": "bug-024",
+      "timestamp": "2026-12-21T03:30:35.048Z",
+      "error_message": "Significant refactor of ",
+      "file": "CLAUDE.md",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 3→4 lines (2 removed) | Also: - `src/taskpane/` — React 界面：`App.tsx`（标签页、模型选择）、`; - `src/shared/` — 纯逻辑（可单测）：`types.ts`、`sse.ts`（SSE",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 2,
+      "last_seen": "2026-12-21T03:30:39.829Z"
+    },
+    {
+      "id": "bug-025",
+      "timestamp": "2026-12-21T03:32:05.956Z",
+      "error_message": "Wrong reference: 163 should be 164",
+      "file": "CLAUDE.md",
+      "root_cause": "Used \"163\" instead of \"164\"",
+      "fix": "Changed 163 → 164",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:32:05.956Z"
+    },
+    {
+      "id": "bug-026",
+      "timestamp": "2026-12-21T03:39:16.213Z",
+      "error_message": "Significant refactor of ",
+      "file": "../.wolf/anatomy.md",
+      "root_cause": "6 lines replaced/restructured",
+      "fix": "Rewrote 12→17 lines (6 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T03:39:16.213Z"
+    },
+    {
+      "id": "bug-027",
+      "timestamp": "2026-12-21T04:43:31.597Z",
+      "error_message": "Significant refactor of ",
+      "file": "docs/使用说明.md",
+      "root_cause": "18 lines replaced/restructured",
+      "fix": "Rewrote 29→34 lines (18 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T04:43:31.597Z"
+    },
+    {
+      "id": "bug-028",
+      "timestamp": "2026-12-21T04:43:38.731Z",
+      "error_message": "Significant refactor of ",
+      "file": "installer/oai.iss",
+      "root_cause": "3 lines replaced/restructured",
+      "fix": "Rewrote 3→4 lines (3 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "iss"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T04:43:38.731Z"
+    },
+    {
+      "id": "bug-029",
+      "timestamp": "2026-12-21T04:57:39.584Z",
+      "error_message": "Null/undefined access in ",
+      "file": "src/server/app.ts",
+      "root_cause": "Property access on potentially null/undefined value",
+      "fix": "Added null safety (optional chaining or null check)",
+      "tags": [
+        "auto-detected",
+        "null-safety",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T04:57:39.584Z"
+    },
+    {
+      "id": "bug-030",
+      "timestamp": "2026-12-21T04:57:42.949Z",
+      "error_message": "Missing error handling in unknown",
+      "file": "src/server/app.ts",
+      "root_cause": "Code path had no error handling — exceptions would propagate uncaught",
+      "fix": "Added try/catch block | Also: // 查看说明文档（仅允许白名单文件，避免目录穿越）; const docRoot = resolve(options.appRootDir ?? DEFAULT_APP_RO",
+      "tags": [
+        "auto-detected",
+        "error-handling",
+        "ts"
+      ],
+      "related_bugs": [],
+      "occurrences": 2,
+      "last_seen": "2026-12-21T04:58:56.905Z"
+    },
+    {
+      "id": "bug-031",
+      "timestamp": "2026-12-21T04:58:06.190Z",
+      "error_message": "Incorrect value in code",
+      "file": "src/taskpane/App.tsx",
+      "root_cause": "Had 'chat'",
+      "fix": "Changed to 'tab'",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "tsx"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T04:58:06.190Z"
+    },
+    {
+      "id": "bug-032",
+      "timestamp": "2026-12-21T05:02:29.982Z",
+      "error_message": "Significant refactor of ",
+      "file": "docs/使用说明.md",
+      "root_cause": "6 lines replaced/restructured",
+      "fix": "Rewrote 22→28 lines (6 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T05:02:29.982Z"
+    },
+    {
+      "id": "bug-033",
+      "timestamp": "2026-12-21T05:13:49.736Z",
+      "error_message": "Incorrect value in code",
+      "file": "CLAUDE.md",
+      "root_cause": "Had `C:\\Users\\jingl\\.claude\\plans\\copilot-office-offic",
+      "fix": "Changed to `https://localhost:3000/setup.html`",
+      "tags": [
+        "auto-detected",
+        "wrong-value",
+        "md"
+      ],
+      "related_bugs": [],
+      "occurrences": 4,
+      "last_seen": "2026-12-21T05:14:31.827Z"
+    },
+    {
+      "id": "bug-034",
+      "timestamp": "2026-12-21T05:25:00Z",
+      "error_message": "0.4.0 静默升级后旧服务进程仍占用 3000 端口，新增 /api/setup/status 返回 404",
+      "file": "installer/oai.iss",
+      "root_cause": "PrepareToInstall 中 Exec('powershell.exe', ...) 未用完整路径，未能执行 stop-service.ps1",
+      "fix": "改用 {win}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe 完整路径执行 stop-service.ps1 并等待；重装验证升级后无监听、启动为新 PID 的内置 Node 进程",
+      "tags": [
+        "installer",
+        "inno-setup",
+        "stop-service",
+        "upgrade"
+      ],
+      "related_bugs": [
+        "bug-006",
+        "bug-008"
+      ],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T05:25:00Z"
+    },
+    {
+      "id": "bug-035",
+      "timestamp": "2026-12-21T05:25:00Z",
+      "error_message": "install-office-addins.ps1 检测已安装的 PowerPoint 时未识别功能区「AI 助手」按钮，重复走添加流程并误报 status=added",
+      "file": "scripts/install-office-addins.ps1",
+      "root_cause": "用 char code 拼“AI 助手”时把 助(U+52A9)/手(U+624B) 错写成 0x52,0xA9,0x52,0x4B",
+      "fix": "改为 [char[]](0x41,0x49,0x20,0x52A9,0x624B)，复测 PowerPoint 返回 installed、Word/Excel 运行中直接返回 installed",
+      "tags": [
+        "powershell",
+        "ui-automation",
+        "encoding",
+        "office-addin"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-21T05:25:00Z"
+    }
+  ]
+}
