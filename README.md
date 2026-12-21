@@ -12,17 +12,25 @@
 
 已验证环境：Windows 10/11 + **Outlook 网页版**（outlook.office365.com）与 **经典版 Outlook 桌面版**。Word / Excel / PowerPoint 为 0.3.0 新增功能，需要 Microsoft 365 / Office 2016 及以上桌面版（PowerPoint 部分需要 PowerPointApi 1.5）。
 
-## 安装（3 步）
+## 安装（2 步）
 
-### 第 1 步：安装本机服务
+### 第 1 步：运行安装包
 
-1. 先安装 [Node.js](https://nodejs.org/) **24 或更高版本**（安装包会检测，没有或版本过低会提示）。
-2. 运行安装包 `OAI-Setup-0.3.0.exe`（`installer/output/` 或 Releases）。默认装到 `%LOCALAPPDATA%\Programs\OAI`，向导里也可以改到例如 `D:\Programs\OAI`，不需要管理员权限。
-3. 安装完成后本机服务会自动启动，并设置为登录 Windows 后自动启动；桌面/开始菜单有「AI 助手服务」。**记住安装目录里的 `manifest.xml`（Outlook）与 `manifest-office.xml`（Word / Excel / PowerPoint）路径**（下一步要用）。
+1. 运行 `OAI-Setup-0.4.0.exe`（`installer/output/` 或 Releases）。**0.4.0 起安装包已内置 Node.js 运行时，不需要再单独安装 Node.js**。
+2. 默认装到 `%LOCALAPPDATA%\Programs\OAI`，向导里可改到例如 `D:\Programs\OAI`，不需要管理员权限。
+3. 安装完成后：本机服务自动启动并加入开机自启；**自动打开「安装向导」页面**（`https://localhost:3000/setup.html`）。以后也可以从开始菜单「**① 安装向导（把 AI 助手加到 Office）**」再次打开。
 
-### 第 2 步：添加加载项（每个应用只需一次）
+### 第 2 步：按安装向导完成（点几下即可）
 
-#### Outlook：用网页版加载项对话框
+向导页面里按 ①～④ 操作：
+
+1. **Word / Excel / PowerPoint**：点「**一键自动添加（Word + Excel + PowerPoint）**」，程序会自动打开各应用完成添加（每个约十几秒）。**操作前请先保存并关闭正在运行的 Word / Excel / PowerPoint**，否则正在运行的应用会被跳过，提示关闭后重试。如果自动添加失败，向导里有手动步骤（也可以用下面「手动添加」）。
+2. **Outlook**：按向导提示打开 <https://aka.ms/olksideload>，选择安装目录里的 `manifest.xml` 添加（Outlook 需要登录微软邮箱，无法全自动，步骤见下）。
+3. **配置模型**：点「打开模型设置」→ 填入 API Key →「测试连接」→「保存设置」。
+
+> 也可把向导页面里的「让 AI 助手帮你安装 / 修复」指令复制给 Claude Code、Codex 等 AI 助手，让它按 [docs/AI安装说明.md](docs/AI安装说明.md) 自动完成安装/修复。
+
+#### 手动添加 Outlook（尚未添加时）
 
 1. 浏览器打开 **https://aka.ms/olksideload**（会跳转到 `https://outlook.office365.com/mail/inclientstore` 并自动弹出 **Add-Ins for Outlook** 窗口；需先登录你的 Outlook 邮箱账户）。
    - 也可以在 Outlook 网页版里打开任意一封邮件 → 阅读窗格右上角 **…（更多操作）→ Get Add-ins / 获取加载项**，弹出同一个窗口。
@@ -35,24 +43,14 @@
 > - 桌面版 Outlook 找不到 Get Add-ins 入口、或只打开 `https://outlook.office365.com` 首页没有弹窗时，直接访问 **https://aka.ms/olksideload**。
 > - 以后升级只要重装新的安装包即可（会保留配置和 API Key），**不需要**重新添加加载项。
 
-#### Word / Excel / PowerPoint：共用 `manifest-office.xml`（桌面版实测步骤）
+#### 手动添加 Word / Excel / PowerPoint（自动添加失败时，每个应用一次）
 
-三个应用各自添加一次后，**开始**选项卡最右侧会固定出现「**AI 助手**」按钮（重启后仍保留）：
+1. 打开应用，在「**开始**」选项卡最右侧点「**加载项**」（Add-ins），弹层左下角点「**高级...**」。
+2. 在 **Office 加载项** 窗口顶部点「**共享文件夹**」（SHARED FOLDER），选中「**AI 助手（本机）**」，点右下角「**添加**」。
+3. 关闭窗口后「开始」选项卡最右侧出现「**AI 助手**」按钮即成功；对另外两个应用重复即可。
 
-1. 打开 Word / Excel / PowerPoint 任意一个，在「**开始**」选项卡最右侧找到「**加载项**」按钮（Add-ins，图标像一个红色小方块），点开后在弹层左下角点「**高级...**」（Advanced...）。
-   - 也可以从「插入 → 加载项 / 我的加载项」进入同一个 Office 加载项窗口。
-2. 在 **Office 加载项** 窗口顶部点「**共享文件夹**」（SHARED FOLDER）标签，选中「**AI 助手（本机）**」，再点右下角「**添加**」（Add）。
-3. 关闭窗口后功能区出现「**AI 助手**」按钮；对另外两个应用重复第 1～2 步即可（每个应用需单独添加一次）。
-
-> 如果「共享文件夹」标签里看不到「AI 助手（本机）」，需要先在本机配置**受信任的加载项目录**（一次配置，三个应用通用）：
-> 1. 安装目录里已带有 `addin-catalog\manifest-office.xml`（例如 `D:\Programs\OAI\addin-catalog\manifest-office.xml`）；
-> 2. 把该目录共享出去（或直接使用本机管理共享路径 `\\localhost\D$\Programs\OAI\addin-catalog`，注意把盘符改成实际安装盘符）；
-> 3. 在 Word 中打开「**文件 → 选项 → 信任中心 → 信任中心设置 → 受信任的加载项目录**」，把网络路径粘贴到「目录 URL」→「**添加目录**」→ 勾选「**显示在菜单中**」→ 确定；Excel / PowerPoint 中重复同一设置（每个应用独立）；
-> 4. 重启对应应用，再按上面第 1～2 步从「共享文件夹」添加。
->
-> 也可以临时用网页版：在 Word / Excel / PowerPoint 网页版点「开始 → 加载项 → 更多设置 / 高级 → 上传我的加载项」，选择 `manifest-office.xml`。
-
-> 以后升级只要重装新的安装包，不需要重新添加加载项；共享文件夹方式如遇新版本按钮变化，可在「共享文件夹」里重新添加一次。
+> 0.4.0 安装包会自动登记受信任的加载项目录（指向安装目录下 `addin-catalog\manifest-office.xml`），无需手动配置。若「共享文件夹」里看不到条目：重新运行 0.4.0 安装包，或按 [docs/AI安装说明.md](docs/AI安装说明.md) 运行 `scripts\install-office-addins.ps1` 补齐；也可用网页版临时加载（开始 → 加载项 → 更多设置 / 高级 → 上传我的加载项）。
+> 以后升级只要重装新的安装包，不需要重新添加加载项；如遇按钮变化，在「共享文件夹」里重新添加一次即可。
 
 ### 第 3 步：配置 LLM
 
@@ -116,8 +114,11 @@
 
 ## 常见问题
 
+- **安装向导没打开 / 想再次打开**：开始菜单「**① 安装向导（把 AI 助手加到 Office）**」，或浏览器打开 `https://localhost:3000/setup.html`。
+- **自动添加时提示某个应用正在运行**：先保存并关闭该 Word / Excel / PowerPoint 窗口，再回安装向导点一次自动添加（或按手动步骤添加）。
+- **自动添加失败**：按向导里的手动步骤操作（开始 → 最右侧「加载项」→ 高级... → 共享文件夹 → AI 助手（本机）→ 添加）；也可以把向导页里的指令复制给 AI 助手，让它按 [docs/AI安装说明.md](docs/AI安装说明.md) 安装/修复。
 - **任务窗格空白 / 打不开**：本机服务没运行。开始菜单点「启动 AI 助手服务」，或确认浏览器能打开 `https://localhost:3000/taskpane.html`；若提示证书不受信任，在源码目录运行 `npm run certs:install`。
-- **看不到「AI 助手」按钮**：Outlook 按第 2 步添加 `manifest.xml` 后重启 Outlook；Word / Excel / PowerPoint 添加 `manifest-office.xml` 后重启对应应用；确认桌面版和网页版登录的是同一个邮箱账户（Outlook）。
+- **看不到「AI 助手」按钮**：Outlook 按第 2 步添加 `manifest.xml` 后重启 Outlook；Word / Excel / PowerPoint 在安装向导里点「一键自动添加」或按手动步骤添加后重启对应应用；确认桌面版和网页版登录的是同一个邮箱账户（Outlook）。
 - **PowerPoint 提示版本不支持**：需要 PowerPointApi 1.5 及以上，请更新 Office 后重试。
 - **测试连接失败**：检查 API Key、Base URL（通常以 `/v1` 结尾）和模型名；401 多为 Key 错误，404 / “模型不存在”多为模型名或地址错误。
 - **网页版能用、桌面版看不到**：关闭并重新打开桌面版应用，加载项会随账户同步（Outlook）。

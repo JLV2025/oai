@@ -78,6 +78,9 @@ async function main() {
   console.log('== 1/4 生成图标并构建前端 ==');
   execSync('node scripts/gen-icons.mjs', { cwd: ROOT, stdio: 'inherit' });
   execSync('npm run build', { cwd: ROOT, stdio: 'inherit' });
+  if (!existsSync(resolve(ROOT, 'dist/setup.html'))) {
+    throw new Error('构建产物缺少 dist/setup.html（安装向导页面），请检查 public/setup.html');
+  }
 
   console.log('== 2/4 组装运行时目录 ==');
   rmSync(STAGE, { recursive: true, force: true });
@@ -91,16 +94,31 @@ async function main() {
     // 供 Word/Excel/PowerPoint 受信任的共享文件夹目录使用的清单副本
     ['manifest-office.xml', 'addin-catalog/manifest-office.xml'],
     ['docs/使用说明.md', 'docs/使用说明.md'],
+    ['docs/AI安装说明.md', 'docs/AI安装说明.md'],
     ['config/providers.example.json', 'config/providers.example.json'],
     ['scripts/launch-hidden.vbs', 'scripts/launch-hidden.vbs'],
+    ['scripts/open-setup.vbs', 'scripts/open-setup.vbs'],
     ['scripts/stop-service.ps1', 'scripts/stop-service.ps1'],
     ['scripts/outlook-search.ps1', 'scripts/outlook-search.ps1'],
+    ['scripts/install-office-addins.ps1', 'scripts/install-office-addins.ps1'],
     ['installer/oai.ico', 'oai.ico'],
     ['package.json', 'package.json'],
     ['package-lock.json', 'package-lock.json'],
   ]) {
     copyIntoStage(src, dest);
   }
+  // 内置 Node 运行时，安装后无需用户单独安装 Node.js
+  const nodeMajor = Number(process.versions.node.split('.')[0]);
+  if (!Number.isFinite(nodeMajor) || nodeMajor < 24) {
+    throw new Error(`构建安装包需要 Node.js 24+，当前为 ${process.versions.node}`);
+  }
+  const nodeExe = process.execPath;
+  cpSync(nodeExe, resolve(STAGE, 'runtime/node.exe'));
+  const nodeLicense = resolve(dirname(nodeExe), 'LICENSE');
+  if (existsSync(nodeLicense)) {
+    cpSync(nodeLicense, resolve(STAGE, 'runtime/LICENSE'));
+  }
+  console.log(`已内置 Node 运行时：${nodeExe}（${process.versions.node}）`);
   // 只安装生产依赖（express、office-addin-dev-certs），前端已打包进 dist
   execSync('npm ci --omit=dev --no-audit --no-fund', { cwd: STAGE, stdio: 'inherit' });
   rmSync(resolve(STAGE, 'package-lock.json'), { force: true });
@@ -117,7 +135,8 @@ async function main() {
   try {
     await waitForOk(`https://localhost:${SMOKE_PORT}/api/health`);
     await waitForOk(`https://localhost:${SMOKE_PORT}/taskpane.html`);
-    console.log('组装目录冒烟验证通过（/api/health 与 /taskpane.html 均返回 200）');
+    await waitForOk(`https://localhost:${SMOKE_PORT}/setup.html`);
+    console.log('组装目录冒烟验证通过（/api/health、/taskpane.html、/setup.html 均返回 200）');
   } catch (err) {
     console.error('组装目录启动失败，服务输出如下：\n' + logs);
     throw err;

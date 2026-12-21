@@ -1,6 +1,6 @@
 {
   "name": "oai-outlook-addin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "本机自用的 Office AI 助手加载项（Outlook / Word / Excel / PowerPoint；Office.js 任务窗格 + 本机 Node HTTPS 服务）",

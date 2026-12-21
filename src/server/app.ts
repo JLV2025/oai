@@ -8,6 +8,14 @@ import {
   type OutlookSearchQuery,
   type OutlookSearchResult,
 } from './outlookSearch.ts';
+import {
+  DEFAULT_APP_ROOT,
+  getSetupStatus,
+  OFFICE_APPS,
+  runOfficeAddinInstaller,
+  type OfficeAddinInstallResult,
+  type OfficeAppName,
+} from './setup.ts';
 
 /** 邮件搜索函数类型（便于测试时注入替身） */
 export type OutlookSearchFn = (query: OutlookSearchQuery) => Promise<OutlookSearchResult>;
@@ -20,6 +28,26 @@ export interface AppOptions {
   providersPath?: string;
   /** 搜索近期邮件的实现；默认通过本机经典版 Outlook COM 搜索 */
   outlookSearch?: OutlookSearchFn;
+  /** 安装向导读取的应用根目录（仓库/安装目录）；默认由本文件位置向上两级得到 */
+  appRootDir?: string;
+  /** 读取受信任加载项目录 URL 的实现；默认查询 HKCU 注册表 */
+  readTrustedCatalogUrl?: () => Promise<string | null>;
+  /** 自动把加载项添加到 Word/Excel/PowerPoint 的实现；默认调用安装目录下的 PowerShell 脚本 */
+  installOfficeAddins?: (apps: OfficeAppName[]) => Promise<OfficeAddinInstallResult>;
+}
+
+/**
+ * 判断请求是否来自本机（127.0.0.1 / ::1）。
+ * 自动操作 Office 界面的安装接口只允许本机访问，避免局域网其他设备触发。
+ */
+function isLoopbackRequest(req: express.Request): boolean {
+  const address = req.socket.remoteAddress ?? '';
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
+/** 判断字符串是否是受支持的文档类 Office 应用 */
+function isOfficeAppName(value: unknown): value is OfficeAppName {
+  return typeof value === 'string' && (OFFICE_APPS as readonly string[]).includes(value);
 }
 
 /** 默认的模型配置文件位置（相对项目根目录） */
@@ -60,6 +88,24 @@ export function createApp(options: AppOptions = {}): express.Express {
   // 健康检查：任务窗格或排查问题时用来确认本机服务在线
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // 查看说明文档（仅允许白名单文件，避免目录穿越）
+  const docRoot = resolve(options.appRootDir ?? DEFAULT_APP_ROOT, 'docs');
+  const allowedDocs = new Set(['使用说明.md', 'AI安装说明.md']);
+  app.get('/docs/:name', async (req, res) => {
+    const name = req.params.name;
+    if (!allowedDocs.has(name)) {
+      res.status(404).json({ error: '文档不存在' });
+      return;
+    }
+    try {
+      const { readFile } = await import('node:fs/promises');
+      const content = await readFile(resolve(docRoot, name), 'utf-8');
+      res.type('text/plain; charset=utf-8').send(content);
+    } catch {
+      res.status(404).json({ error: '文档不存在' });
+    }
   });
 
   // 获取模型提供方列表（不含 API Key）
@@ -150,6 +196,58 @@ export function createApp(options: AppOptions = {}): express.Express {
       res.json(result);
     } catch (err) {
       res.status(500).json({ ok: false, error: `搜索邮件失败：${(err as Error).message}` });
+    }
+  });
+
+  // 安装向导状态：服务、清单、受信任目录、模型配置等是否就绪
+  app.get('/api/setup/status', async (_req, res) => {
+    try {
+      const status = await getSetupStatus({
+        rootDir: options.appRootDir,
+        providersPath,
+        readTrustedCatalogUrl: options.readTrustedCatalogUrl,
+      });
+      res.json(status);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: (err as Error).message });
+    }
+  });
+
+  // 一键把加载项添加到 Word / Excel / PowerPoint（仅本机可访问）
+  app.post('/api/setup/office-addins', async (req, res) => {
+    if (!isLoopbackRequest(req)) {
+      res.status(403).json({ ok: false, error: '安装接口仅允许本机访问' });
+      return;
+    }
+    const body = (req.body ?? {}) as { apps?: unknown };
+    const rawApps = body.apps === undefined ? [...OFFICE_APPS] : body.apps;
+    if (!Array.isArray(rawApps)) {
+      res.status(400).json({ ok: false, error: 'apps 必须是数组' });
+      return;
+    }
+    const apps: OfficeAppName[] = [];
+    for (const item of rawApps) {
+      if (!isOfficeAppName(item)) {
+        res.status(400).json({ ok: false, error: `不支持的应用：${String(item)}` });
+        return;
+      }
+      if (!apps.includes(item)) apps.push(item);
+    }
+    if (apps.length === 0) {
+      res.status(400).json({ ok: false, error: '请至少指定一个应用（word / excel / powerpoint）' });
+      return;
+    }
+    try {
+      const installer =
+        options.installOfficeAddins ??
+        ((list: OfficeAppName[]) => runOfficeAddinInstaller(list, options.appRootDir));
+      const result = await installer(apps);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: `自动添加加载项失败：${(err as Error).message}`,
+      });
     }
   });
 

@@ -28,7 +28,9 @@ export function App() {
   const [outlookMode, setOutlookMode] = useState<OutlookMode>('none');
   const [officeReady, setOfficeReady] = useState(false);
   const [itemVersion, setItemVersion] = useState(0);
-  const [tab, setTab] = useState<Tab>('chat');
+  const [tab, setTab] = useState<Tab>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'settings' ? 'settings' : 'chat',
+  );
   const [providers, setProviders] = useState<SafeProvider[]>([]);
   const [providerId, setProviderId] = useState<string>(
     () => localStorage.getItem(SELECTED_PROVIDER_KEY) ?? '',

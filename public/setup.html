@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>安装向导 · 本机 AI 助手</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+        font-size: 15px;
+        color: #1f2937;
+        background: #f1f5f9;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px 16px 48px; }
+      .wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+      header h1 { margin: 0 0 6px; font-size: 26px; color: #0f766e; }
+      header .sub { margin: 0; color: #475569; line-height: 1.6; }
+      .card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 18px 20px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      }
+      .card h2 { margin: 0 0 10px; font-size: 18px; color: #0f766e; }
+      .card p, .card li { line-height: 1.75; }
+      .card ol { margin: 8px 0; padding-left: 22px; }
+      .card code {
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 5px;
+        padding: 1px 6px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+        font-size: 13px;
+        word-break: break-all;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 16px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #1f2937;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .btn:hover { background: #f8fafc; }
+      .btn.primary { background: #0f766e; border-color: #0f766e; color: #fff; }
+      .btn.primary:hover { background: #0d5f59; }
+      .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+      .status-lines { display: flex; flex-direction: column; gap: 4px; }
+      .line { display: flex; gap: 8px; align-items: baseline; line-height: 1.7; }
+      .badge {
+        display: inline-block;
+        min-width: 20px;
+        text-align: center;
+        font-weight: 700;
+      }
+      .ok { color: #0f766e; }
+      .warn { color: #b45309; }
+      .err { color: #b91c1c; }
+      .muted { color: #64748b; }
+      .hint { color: #64748b; font-size: 13px; margin: 8px 0 0; }
+      .results {
+        margin: 12px 0 4px;
+        border: 1px solid #99f6e4;
+        background: #f0fdfa;
+        border-radius: 8px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .result-row { line-height: 1.6; }
+      details { margin-top: 14px; border-top: 1px dashed #e2e8f0; padding-top: 12px; }
+      summary { cursor: pointer; font-weight: 600; color: #0f766e; }
+      .prompt {
+        background: #0f172a;
+        color: #e2e8f0;
+        border-radius: 8px;
+        padding: 12px 14px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+        font-size: 12.5px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-all;
+        margin: 10px 0 0;
+      }
+      footer { color: #64748b; font-size: 12.5px; text-align: center; margin-top: 4px; }
+      footer a { color: #0f766e; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <h1>本机 AI 助手 · 安装向导</h1>
+        <p class="sub">
+          按下面 ①～④ 步完成即可。Word / Excel / PowerPoint 支持「一键自动添加」；若个别应用自动添加失败，照下方手动步骤点几下也能完成。
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>① 本机服务</h2>
+        <div id="status-lines" class="status-lines">
+          <div class="line muted">正在检查本机状态…</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>② 添加到 Word / Excel / PowerPoint</h2>
+        <p>
+          点下面按钮会自动打开对应应用并完成添加（每个应用大约需要十几秒）。<b>请先保存并关闭正在运行的 Word / Excel / PowerPoint</b>，否则正在运行的应用会被跳过（提示关闭后重试）。
+        </p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="btn-all">一键自动添加（Word + Excel + PowerPoint）</button>
+          <button type="button" class="btn" data-app="word">只添加 Word</button>
+          <button type="button" class="btn" data-app="excel">只添加 Excel</button>
+          <button type="button" class="btn" data-app="powerpoint">只添加 PowerPoint</button>
+        </div>
+        <div id="install-results" class="results" hidden></div>
+        <details open>
+          <summary>自动添加没成功？手动添加步骤（每个应用做一次）</summary>
+          <ol>
+            <li>打开 Word（Excel / PowerPoint 同理），点「<b>开始</b>」选项卡最右侧的「<b>加载项</b>」按钮。</li>
+            <li>在弹出的面板左下角点「<b>高级...</b>」。</li>
+            <li>在 Office 加载项窗口顶部选「<b>共享文件夹</b>」，点选「<b>AI 助手（本机）</b>」。</li>
+            <li>点右下角「<b>添加</b>」。窗口关闭后「开始」选项卡最右侧出现「<b>AI 助手</b>」按钮即成功。</li>
+            <li>对其余应用重复以上步骤（每个应用只需做一次，重启后按钮仍保留）。</li>
+          </ol>
+          <p class="hint" id="catalog-hint"></p>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>③ 添加到 Outlook（只需一次）</h2>
+        <p>Outlook 的加载项需要在微软网页对话框中添加（要登录你的邮箱，无法全自动完成）：</p>
+        <ol>
+          <li>
+            <a href="https://aka.ms/olksideload" target="_blank" rel="noopener">打开 Outlook 加载项页面（https://aka.ms/olksideload）</a>
+            并登录你的 Outlook 邮箱。
+          </li>
+          <li>点左侧 <b>My add-ins</b> → 拉到最底部 <b>Custom Add-ins</b> → <b>Add a custom add-in</b> → <b>Add from File…</b>。</li>
+          <li>选择清单文件：<code id="manifest-path">安装目录下的 manifest.xml</code>，点 <b>Install</b>。</li>
+          <li>关掉窗口并重启桌面版 Outlook（网页版刷新即可）。如果之前已经添加过 Outlook 插件，可跳过本节。</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2>④ 配置模型</h2>
+        <p id="providers-line">正在检查模型配置…</p>
+        <div class="actions">
+          <a class="btn primary" href="/taskpane.html?tab=settings" target="_blank" rel="noopener">打开模型设置</a>
+        </div>
+        <p class="hint">填入 API Key 后点「测试连接」→「保存设置」即可使用（本地 Ollama 可留空 Key）。</p>
+      </section>
+
+      <section class="card">
+        <h2>让 AI 助手帮你安装 / 修复</h2>
+        <p>
+          如果你使用 Claude Code、Codex 等能执行命令的 AI 助手，可以把下面这段指令发给它，让它按本机说明文件执行安装或修复：
+        </p>
+        <pre id="ai-prompt" class="prompt"></pre>
+        <div class="actions">
+          <button type="button" class="btn" id="btn-copy">复制指令</button>
+        </div>
+        <p class="hint" id="ai-doc-hint"></p>
+      </section>
+
+      <footer>
+        本机服务：<a href="/api/health" target="_blank" rel="noopener">检查健康状态</a> · 详细说明见安装目录 docs\使用说明.md ·
+        <a href="/docs/AI安装说明.md" target="_blank" rel="noopener">AI 安装说明</a>
+      </footer>
+    </main>
+
+    <script>
+      const APP_LABELS = { word: 'Word', excel: 'Excel', powerpoint: 'PowerPoint' };
+      const statusLines = document.getElementById('status-lines');
+      const providersLine = document.getElementById('providers-line');
+      const catalogHint = document.getElementById('catalog-hint');
+      const manifestPathEl = document.getElementById('manifest-path');
+      const aiPromptEl = document.getElementById('ai-prompt');
+      const aiDocHint = document.getElementById('ai-doc-hint');
+      const resultsBox = document.getElementById('install-results');
+      const buttons = Array.from(document.querySelectorAll('.btn[data-app], #btn-all'));
+
+      let currentStatus = null;
+
+      function line(icon, cls, text) {
+        const div = document.createElement('div');
+        div.className = 'line';
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + cls;
+        badge.textContent = icon;
+        const span = document.createElement('span');
+        span.textContent = text;
+        div.appendChild(badge);
+        div.appendChild(span);
+        return div;
+      }
+
+      function renderStatus(status) {
+        currentStatus = status;
+        statusLines.textContent = '';
+        statusLines.appendChild(line('✓', 'ok', '本机服务正在运行'));
+        if (status.trustedCatalogRegistered) {
+          statusLines.appendChild(line('✓', 'ok', '受信任的共享加载项目录已登记：' + status.trustedCatalogUrl));
+        } else {
+          statusLines.appendChild(
+            line('!', 'warn', '受信任的共享加载项目录未登记：请重新运行 0.4.0 安装包，或按下方“AI 助手安装”说明运行脚本'),
+          );
+        }
+        if (status.catalogManifestExists) {
+          statusLines.appendChild(line('✓', 'ok', '共享目录清单已就绪：' + status.catalogPath));
+        } else {
+          statusLines.appendChild(line('!', 'warn', '共享目录缺少 manifest-office.xml：' + status.catalogPath));
+        }
+        if (status.providersCount > 0) {
+          statusLines.appendChild(line('✓', 'ok', '已配置模型：' + status.providersCount + ' 个'));
+        } else {
+          statusLines.appendChild(line('!', 'warn', '还没有配置模型：请在下方第 ④ 步填写 API Key'));
+        }
+
+        providersLine.textContent =
+          status.providersCount > 0
+            ? '已配置 ' + status.providersCount + ' 个模型提供方。需要修改或新增时点下面按钮。'
+            : '还没有配置模型。点下面按钮打开设置页，填好 API Key 并保存即可。';
+        catalogHint.textContent = '共享目录位置：' + status.catalogPath + '（若 Office 的“共享文件夹”里看不到条目，请重新运行安装包登记受信任目录）';
+        manifestPathEl.textContent = status.manifestPath || '安装目录下的 manifest.xml';
+
+        const root = status.appRoot || '';
+        const prompt =
+          '请在我这台 Windows 电脑上安装/修复「本机 AI 助手」的 Office 加载项：\n' +
+          '1) 先阅读说明文件：' + root + '\\docs\\AI安装说明.md\n' +
+          '2) 优先运行：powershell -NoProfile -ExecutionPolicy Bypass -File "' + root + '\\scripts\\install-office-addins.ps1" -Apps Word,Excel,PowerPoint\n' +
+          '3) 把结果告诉我；如果提示某个应用正在运行，请提醒我保存并关闭后重试。';
+        aiPromptEl.textContent = prompt;
+        aiDocHint.textContent = '说明文件：' + root + '\\docs\\AI安装说明.md；脚本：' + root + '\\scripts\\install-office-addins.ps1';
+      }
+
+      async function loadStatus() {
+        try {
+          const resp = await fetch('/api/setup/status');
+          const status = await resp.json();
+          if (!resp.ok || !status.ok) throw new Error(status.error || '读取状态失败');
+          renderStatus(status);
+        } catch (err) {
+          statusLines.textContent = '';
+          statusLines.appendChild(line('×', 'err', '读取本机状态失败：' + (err && err.message ? err.message : String(err))));
+        }
+      }
+
+      function setBusy(busy, text) {
+        buttons.forEach((btn) => (btn.disabled = busy));
+        if (busy) {
+          resultsBox.hidden = false;
+          resultsBox.textContent = '';
+          const div = document.createElement('div');
+          div.className = 'result-row';
+          div.textContent = text || '正在打开应用并添加，请稍候…（每个应用大约需要十几秒）';
+          resultsBox.appendChild(div);
+        }
+      }
+
+      function renderResults(data) {
+        resultsBox.hidden = false;
+        resultsBox.textContent = '';
+        if (data.error) {
+          const div = document.createElement('div');
+          div.className = 'result-row err';
+          div.textContent = '✗ ' + data.error;
+          resultsBox.appendChild(div);
+          if (!data.results || data.results.length === 0) return;
+        }
+        const results = data.results || [];
+        if (results.length === 0 && !data.error) {
+          const div = document.createElement('div');
+          div.className = 'result-row';
+          div.textContent = '没有返回结果，请稍后重试或按手动步骤添加。';
+          resultsBox.appendChild(div);
+          return;
+        }
+        for (const item of results) {
+          const div = document.createElement('div');
+          const ok = Boolean(item.ok);
+          const warn = ok && item.status === 'installed';
+          div.className = 'result-row ' + (ok ? (warn ? 'warn' : 'ok') : 'err');
+          div.textContent = (ok ? (warn ? '✓' : '✓') : '✗') + ' ' + (APP_LABELS[item.app] || item.app) + '：' + (item.message || '');
+          resultsBox.appendChild(div);
+        }
+      }
+
+      async function install(apps) {
+        setBusy(true, '正在打开应用并添加，请稍候…（每个应用大约需要十几秒，请不要操作正在打开的 Office 窗口）');
+        try {
+          const resp = await fetch('/api/setup/office-addins', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ apps }),
+          });
+          const data = await resp.json();
+          renderResults(data);
+        } catch (err) {
+          renderResults({ ok: false, error: '请求安装接口失败：' + (err && err.message ? err.message : String(err)) });
+        } finally {
+          setBusy(false);
+          buttons.forEach((btn) => (btn.disabled = false));
+          loadStatus();
+        }
+      }
+
+      document.getElementById('btn-all').addEventListener('click', () => install(['word', 'excel', 'powerpoint']));
+      document.querySelectorAll('.btn[data-app]').forEach((btn) => {
+        btn.addEventListener('click', () => install([btn.getAttribute('data-app')]));
+      });
+
+      document.getElementById('btn-copy').addEventListener('click', async () => {
+        const text = aiPromptEl.textContent || '';
+        const btn = document.getElementById('btn-copy');
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = '已复制';
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); btn.textContent = '已复制'; } catch { btn.textContent = '请手动选择文字复制'; }
+          ta.remove();
+        }
+        setTimeout(() => { btn.textContent = '复制指令'; }, 2500);
+      });
+
+      loadStatus();
+    </script>
+  </body>
+</html>

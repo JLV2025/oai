@@ -6,3 +6,4 @@ config/providers.json
 
 .build/
 installer/output/
+addin-catalog/
