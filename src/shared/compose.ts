@@ -19,11 +19,22 @@ export interface ComposeContext {
 }
 
 /** 对正文的编辑动作 */
-export type EditAction = 'polish' | 'rewrite' | 'expand' | 'shorten' | 'translate';
+export type EditAction =
+  | 'polish'
+  | 'proofread'
+  | 'moreFormal'
+  | 'moreCasual'
+  | 'rewrite'
+  | 'expand'
+  | 'shorten'
+  | 'translate';
 
-/** 编辑动作对应的中文名称（界面按钮与提示词共用） */
+/** 编辑动作对应的中文名称（界面按钮与提示词共用；对象键顺序即界面按钮顺序） */
 export const EDIT_ACTION_LABELS: Record<EditAction, string> = {
   polish: '润色',
+  proofread: '校对',
+  moreFormal: '更正式',
+  moreCasual: '更口语',
   rewrite: '改写',
   expand: '扩写',
   shorten: '缩短',
@@ -33,6 +44,10 @@ export const EDIT_ACTION_LABELS: Record<EditAction, string> = {
 /** 各编辑动作的提示词说明 */
 const EDIT_INSTRUCTIONS: Record<EditAction, string> = {
   polish: '请润色下面的邮件文字：修正不通顺或口语化的表达，使语言更准确、专业，保持原意与原有语言。',
+  proofread:
+    '请校对下面的邮件文字：只修正错别字、标点符号、语法错误和明显病句，不改变原意、语气和格式；没有错误就原样返回。',
+  moreFormal: '请把下面的邮件文字改得更正式、专业：措辞规范礼貌，保持原意与原有语言。',
+  moreCasual: '请把下面的邮件文字改得更口语、自然：像同事间日常沟通，简洁友好，保持原意与原有语言。',
   rewrite: '请改写下面的邮件文字：换一种更清晰、更有条理的说法，保持原意与原有语言。',
   expand: '请扩写下面的邮件文字：补充必要的细节与说明，使内容更完整，保持原有语言。',
   shorten: '请缩短下面的邮件文字：保留关键信息，去除冗余，使表达更精炼，保持原有语言。',
@@ -102,7 +117,7 @@ export function parseDraftResponse(raw: string): { subject: string; body: string
 }
 
 /**
- * 编辑类动作（润色/改写/扩写/缩短/翻译）的提示词。
+ * 编辑类动作（润色/校对/更正式/更口语/改写/扩写/缩短/翻译）的提示词。
  * 要求模型只输出修改后的正文，便于前端 cleanEditResponse 后预览与写回。
  */
 export function buildEditMessages(

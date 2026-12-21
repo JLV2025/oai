@@ -3,6 +3,14 @@ import { resolve } from 'node:path';
 import type { ChatMessage, ProviderConfig } from '../shared/types.ts';
 import { loadProviders, saveProviders, sanitizeProviders } from './providers.ts';
 import { proxyChat, testProviderConnection } from './chat.ts';
+import {
+  searchOutlookMail,
+  type OutlookSearchQuery,
+  type OutlookSearchResult,
+} from './outlookSearch.ts';
+
+/** 邮件搜索函数类型（便于测试时注入替身） */
+export type OutlookSearchFn = (query: OutlookSearchQuery) => Promise<OutlookSearchResult>;
 
 /** createApp 的可选配置 */
 export interface AppOptions {
@@ -10,6 +18,8 @@ export interface AppOptions {
   staticDir?: string;
   /** 模型提供方配置文件路径；默认使用项目根目录下 config/providers.json */
   providersPath?: string;
+  /** 搜索近期邮件的实现；默认通过本机经典版 Outlook COM 搜索 */
+  outlookSearch?: OutlookSearchFn;
 }
 
 /** 默认的模型配置文件位置（相对项目根目录） */
@@ -100,6 +110,46 @@ export function createApp(options: AppOptions = {}): express.Express {
       res.json(result);
     } catch (err) {
       res.status(500).json({ ok: false, error: (err as Error).message });
+    }
+  });
+
+  // 搜索近期往来邮件（通过本机经典版 Outlook COM，只读）
+  app.post('/api/mail/search', async (req, res) => {
+    const body = (req.body ?? {}) as { keywords?: unknown; days?: unknown };
+    let rawKeywords: unknown[] = [];
+    if (Array.isArray(body.keywords)) {
+      rawKeywords = body.keywords;
+    } else if (typeof body.keywords === 'string') {
+      rawKeywords = body.keywords.split(/[,，;；]+/);
+    }
+    const keywords = rawKeywords
+      .filter((k): k is string => typeof k === 'string')
+      .map((k) => k.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+    if (keywords.length === 0) {
+      res.status(400).json({ error: '请输入至少一个关键词' });
+      return;
+    }
+    let days = 30;
+    if (body.days !== undefined) {
+      if (
+        typeof body.days !== 'number' ||
+        !Number.isFinite(body.days) ||
+        body.days < 1 ||
+        body.days > 365
+      ) {
+        res.status(400).json({ error: '时间范围必须是 1 到 365 之间的天数' });
+        return;
+      }
+      days = Math.round(body.days);
+    }
+    const search = options.outlookSearch ?? searchOutlookMail;
+    try {
+      const result = await search({ keywords, days, maxResults: 10 });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: `搜索邮件失败：${(err as Error).message}` });
     }
   });
 

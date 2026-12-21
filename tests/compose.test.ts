@@ -54,4 +54,17 @@ describe('撰写模式提示词与结果解析', () => {
     expect(cleanEditResponse('  ```text\n修改后的内容\n```  ')).toBe('修改后的内容');
     expect(cleanEditResponse('  普通内容  \n')).toBe('普通内容');
   });
+
+  it('新增校对 / 更正式 / 更口语三种编辑动作', () => {
+    const proof = buildEditMessages('proofread', '这个方案我觉得还行吧。。。');
+    expect(proof[1].content).toContain('校对');
+    expect(proof[1].content).toContain('错别字');
+    expect(proof[1].content).toContain('只输出');
+
+    const formal = buildEditMessages('moreFormal', '帮我看一下这个');
+    expect(formal[1].content).toContain('正式');
+
+    const casual = buildEditMessages('moreCasual', '敬请查收附件');
+    expect(casual[1].content).toContain('口语');
+  });
 });

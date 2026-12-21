@@ -91,6 +91,7 @@ async function main() {
     ['config/providers.example.json', 'config/providers.example.json'],
     ['scripts/launch-hidden.vbs', 'scripts/launch-hidden.vbs'],
     ['scripts/stop-service.ps1', 'scripts/stop-service.ps1'],
+    ['scripts/outlook-search.ps1', 'scripts/outlook-search.ps1'],
     ['installer/oai.ico', 'oai.ico'],
     ['package.json', 'package.json'],
     ['package-lock.json', 'package-lock.json'],

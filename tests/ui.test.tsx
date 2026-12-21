@@ -8,10 +8,12 @@ vi.mock('../src/taskpane/api.ts', () => ({
   saveProviders: vi.fn(),
   testProviderConnection: vi.fn(),
   streamChat: vi.fn(),
+  searchMail: vi.fn(),
 }));
 
 vi.mock('../src/office/outlook.ts', () => ({
   getOutlookMode: vi.fn(() => 'compose'),
+  getUserEmailAddress: vi.fn(() => 'me@example.com'),
   readEmailContext: vi.fn(),
   readComposeContext: vi.fn(),
   displayReplyDraft: vi.fn(),
@@ -70,8 +72,10 @@ describe('任务窗格界面交互（jsdom）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(outlook.getOutlookMode).mockReturnValue('compose');
+    vi.mocked(outlook.getUserEmailAddress).mockReturnValue('me@example.com');
     vi.mocked(outlook.readComposeContext).mockResolvedValue(composeCtx);
     vi.mocked(outlook.readEmailContext).mockResolvedValue(readCtx);
+    vi.mocked(api.searchMail).mockResolvedValue({ ok: true, emails: [] });
   });
 
   afterEach(() => {
@@ -240,5 +244,126 @@ describe('任务窗格界面交互（jsdom）', () => {
     await waitFor(() =>
       expect(vi.mocked(outlook.readEmailContext).mock.calls.length).toBeGreaterThan(callsBefore),
     );
+  });
+
+  it('阅读模式提供中文回复与 English reply 按钮，展示检测风格，英文回复提示词要求英文', async () => {
+    vi.mocked(outlook.readEmailContext).mockResolvedValue({
+      ...readCtx,
+      from: 'John <john@client.com>',
+      body: 'Dear team,\nPlease find attached the report. Best regards,\nJohn',
+    });
+    vi.mocked(api.streamChat).mockImplementation(async (opts) => {
+      opts.onDelta('Dear John,\n\nThanks for the update.');
+      return 'Dear John,\n\nThanks for the update.';
+    });
+    renderPanel({ outlookMode: 'read' });
+
+    expect(await screen.findByRole('button', { name: '中文回复' })).toBeTruthy();
+    const enBtn = screen.getByRole('button', { name: 'English reply' }) as HTMLButtonElement;
+    await waitFor(() => expect(enBtn.disabled).toBe(false));
+    expect(await screen.findByText(/检测风格：英文 · 正式商务 · 外部往来/)).toBeTruthy();
+
+    fireEvent.click(enBtn);
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(1));
+    const messages = vi.mocked(api.streamChat).mock.calls[0][0].messages;
+    const userPrompt = messages[messages.length - 1].content;
+    expect(userPrompt).toContain('英文');
+    expect(userPrompt).toContain('正式商务');
+    expect(await screen.findByRole('button', { name: '填入回复草稿' })).toBeTruthy();
+  });
+
+  it('总结后会解析出可点击的待查点，点击背景调查带入关键词并可仅用当前邮件分析', async () => {
+    const summary = [
+      '## 当前状态',
+      '项目延期到 1 月中。',
+      '',
+      '## 待查点',
+      '1. 待核实：延期的原因与最终日期 ｜ 依据：邮件只说推迟到 1 月中 ｜ 关键词：排期, 延期',
+    ].join('\n');
+    vi.mocked(api.streamChat).mockImplementation(async (opts) => {
+      opts.onDelta(summary);
+      return summary;
+    });
+    renderPanel({ outlookMode: 'read' });
+
+    const summarizeBtn = (await screen.findByRole('button', { name: '总结邮件' })) as HTMLButtonElement;
+    await waitFor(() => expect(summarizeBtn.disabled).toBe(false));
+    fireEvent.click(summarizeBtn);
+
+    expect(await screen.findByText('1. 延期的原因与最终日期')).toBeTruthy();
+    expect(screen.getByText('依据：邮件只说推迟到 1 月中')).toBeTruthy();
+
+    // 待查点卡片里的「背景调查」按钮（快捷动作里也有一个同名按钮）
+    const bgButtons = screen.getAllByRole('button', { name: '背景调查' });
+    fireEvent.click(bgButtons[bgButtons.length - 1]);
+
+    expect(await screen.findByText('待核实：延期的原因与最终日期')).toBeTruthy();
+    const keywordInput = screen.getByPlaceholderText('项目名、人名、主题等') as HTMLInputElement;
+    expect(keywordInput.value).toBe('排期, 延期');
+
+    fireEvent.click(screen.getByRole('button', { name: '仅用当前邮件分析' }));
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(2));
+    const bgPrompt = vi.mocked(api.streamChat).mock.calls[1][0].messages[1].content;
+    expect(bgPrompt).toContain('延期的原因与最终日期');
+    expect(bgPrompt).toContain('排期');
+    expect(bgPrompt).toContain('邮件正文');
+  });
+
+  it('背景调查：搜索近期邮件、展示结果，勾选后生成带证据要求的背景摘要', async () => {
+    vi.mocked(api.searchMail).mockResolvedValue({
+      ok: true,
+      emails: [
+        {
+          date: '2026-12-10 09:00',
+          from: '李四 <lisi@example.com>',
+          subject: '回复：排期',
+          body: '推迟到 1 月中',
+          source: '收件箱',
+        },
+      ],
+    });
+    vi.mocked(api.streamChat).mockImplementation(async (opts) => {
+      opts.onDelta('## 结论\n已澄清：延期到 1 月中。');
+      return '## 结论\n已澄清：延期到 1 月中。';
+    });
+    renderPanel({ outlookMode: 'read' });
+
+    const bgBtn = (await screen.findByRole('button', { name: '背景调查' })) as HTMLButtonElement;
+    await waitFor(() => expect(bgBtn.disabled).toBe(false));
+    fireEvent.click(bgBtn);
+
+    const keywordInput = (await screen.findByPlaceholderText('项目名、人名、主题等')) as HTMLInputElement;
+    expect(keywordInput.value).toContain('邮件主题');
+    fireEvent.click(screen.getByRole('button', { name: '搜索近期邮件' }));
+
+    await waitFor(() =>
+      expect(api.searchMail).toHaveBeenCalledWith(['邮件主题'], 30),
+    );
+    expect(await screen.findByText(/找到 1 封/)).toBeTruthy();
+    expect(screen.getByText('回复：排期')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '生成背景摘要' }));
+    await waitFor(() => expect(api.streamChat).toHaveBeenCalledTimes(1));
+    const prompt = vi.mocked(api.streamChat).mock.calls[0][0].messages[1].content;
+    expect(prompt).toContain('推迟到 1 月中');
+    expect(prompt).toContain('回复：排期');
+    expect(prompt).toContain('不得编造');
+  });
+
+  it('撰写模式新增校对 / 更正式 / 更口语按钮，校对生成预览', async () => {
+    vi.mocked(api.streamChat).mockImplementation(async (opts) => {
+      opts.onDelta('校对后的正文');
+      return '校对后的正文';
+    });
+    renderPanel({ outlookMode: 'compose' });
+
+    expect(screen.getByRole('button', { name: '校对' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '更正式' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '更口语' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '校对' }));
+    expect(await screen.findByText('正文（校对）预览')).toBeTruthy();
+    const prompt = vi.mocked(api.streamChat).mock.calls[0][0].messages[1].content;
+    expect(prompt).toContain('错别字');
   });
 });

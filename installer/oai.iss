@@ -2,7 +2,7 @@
 ; 说明：用 UTF-8 BOM 保存；构建入口为 scripts/build-installer.mjs
 
 #define MyAppName "Outlook AI 助手"
-#define MyAppVersion "0.1.1"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "JLV2025"
 
 [Setup]

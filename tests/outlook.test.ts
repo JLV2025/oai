@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { getOutlookMode, readEmailContext, displayReplyDraft } from '../src/office/outlook.ts';
+import {
+  getOutlookMode,
+  getUserEmailAddress,
+  readEmailContext,
+  displayReplyDraft,
+} from '../src/office/outlook.ts';
 
 /** 构造一个模拟的 Office 全局对象：默认处于阅读模式，可改写为撰写模式 */
 function createFakeOffice(mode: 'read' | 'compose') {
@@ -11,6 +16,7 @@ function createFakeOffice(mode: 'read' | 'compose') {
       from: { displayName: '张三', emailAddress: 'zhang@example.com' },
       to: [{ displayName: '李四', emailAddress: 'li@example.com' }],
       cc: [],
+      dateTimeCreated: new Date('2026-12-17T02:00:00.000Z'),
       body: {
         getAsync: (_type: unknown, cb: (r: unknown) => void) =>
           cb({ status: Office.AsyncResultStatus.Succeeded, value: '邮件正文内容' }),
@@ -22,7 +28,12 @@ function createFakeOffice(mode: 'read' | 'compose') {
       office: {
         AsyncResultStatus: { Succeeded: 0, Failed: 1 },
         CoercionType: { Text: 'text', Html: 'html' },
-        context: { mailbox: { item } },
+        context: {
+          mailbox: {
+            item,
+            userProfile: { emailAddress: 'me@example.com' },
+          },
+        },
       },
     };
   }
@@ -54,7 +65,13 @@ describe('Outlook 适配层（阅读模式）', () => {
     expect(getOutlookMode()).toBe('compose');
   });
 
-  it('readEmailContext 读取主题、发件人、收件人、抄送与纯文本正文', async () => {
+  it('getUserEmailAddress 读取当前登录用户邮箱；不在 Office 环境时返回空串', () => {
+    expect(getUserEmailAddress()).toBe('');
+    vi.stubGlobal('Office', createFakeOffice('read').office);
+    expect(getUserEmailAddress()).toBe('me@example.com');
+  });
+
+  it('readEmailContext 读取主题、发件人、收件人、抄送、日期与纯文本正文', async () => {
     vi.stubGlobal('Office', createFakeOffice('read').office);
     const email = await readEmailContext();
     expect(email).toEqual({
@@ -63,6 +80,7 @@ describe('Outlook 适配层（阅读模式）', () => {
       from: '张三 <zhang@example.com>',
       to: ['李四 <li@example.com>'],
       cc: [],
+      date: '2026-12-17T02:00:00.000Z',
       body: '邮件正文内容',
     });
   });

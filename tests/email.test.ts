@@ -2,11 +2,14 @@ import { describe, it, expect } from 'vitest';
 import {
   truncateForModel,
   stripQuotedHistory,
+  splitQuotedSegments,
+  extractQuotedDateHints,
   formatEmailContextBlock,
   buildSystemPrompt,
   buildSummarizeMessages,
   buildActionItemsMessages,
   buildReplyMessages,
+  buildTranslateEmailMessages,
   plainTextToHtml,
   type EmailContext,
 } from '../src/shared/email.ts';
@@ -90,6 +93,102 @@ describe('邮件上下文处理', () => {
     expect(messages[1].content).toContain('只输出回复正文');
     expect(messages[1].content).toContain('语气正式一些');
     expect(messages[1].content).toContain('关于周五设备检修');
+  });
+
+  it('回复支持中文与英文两种语言，并带上去 AI 味与风格匹配要求', () => {
+    const formal: EmailContext = {
+      ...sampleEmail({ subject: 'Project Status' }),
+      from: 'John <john@client.com>',
+      to: ['me@myco.com'],
+      body: 'Dear team,\nPlease find attached the report. Best regards,\nJohn',
+    };
+    const en = buildReplyMessages(formal, undefined, 'en');
+    expect(en[1].content).toContain('英文');
+    expect(en[1].content).toContain('English');
+    expect(en[1].content).toContain('正式商务');
+    expect(en[1].content).toContain('套话');
+    expect(en[1].content).toContain('Markdown');
+
+    const zh = buildReplyMessages(sampleEmail(), undefined, 'zh');
+    expect(zh[1].content).toContain('简体中文');
+    expect(zh[1].content).toContain('只输出回复正文');
+  });
+
+  it('口语化的同事邮件会给出口语化风格指令', () => {
+    const casual: EmailContext = {
+      ...sampleEmail({ subject: 'Re: 午饭' }),
+      from: '李四 <lisi@myco.com>',
+      to: ['我 <me@myco.com>'],
+      body: 'Hi 大家好，麻烦看下这个，谢谢！辛苦了',
+    };
+    const messages = buildReplyMessages(casual, undefined, 'zh');
+    expect(messages[1].content).toContain('同事间');
+    expect(messages[1].content).toContain('口语');
+  });
+
+  it('总结邮件提示词包含当前状态/时间线/变更与更正/待办/待查点结构', () => {
+    const messages = buildSummarizeMessages(sampleEmail());
+    const user = messages[1].content;
+    for (const section of ['当前状态', '时间线', '变更与更正', '待办', '待查点', '待核实', '依据', '关键词']) {
+      expect(user).toContain(section);
+    }
+    expect(user).toContain('不得编造');
+  });
+
+  it('阅读模式翻译提示词要求中英互译并只输出译文', () => {
+    const messages = buildTranslateEmailMessages(sampleEmail());
+    expect(messages[1].content).toContain('翻译');
+    expect(messages[1].content).toContain('只输出译文');
+    expect(messages[1].content).toContain('关于周五设备检修');
+  });
+
+  it('splitQuotedSegments 解析英文 Outlook 引文头（From:/Sent:/Subject:）并提取日期与发件人', () => {
+    const body = [
+      'Thanks, I will check.',
+      '',
+      'From: Alice <alice@client.com>',
+      'Sent: Wednesday, December 10, 2025 9:00 AM',
+      'To: me <me@myco.com>',
+      'Subject: Report status',
+      '',
+      'Hi, please review the attached report.',
+    ].join('\n');
+    const { current, quoted } = splitQuotedSegments(body);
+    expect(current).toBe('Thanks, I will check.');
+    expect(quoted).toHaveLength(1);
+    expect(quoted[0].fromHint).toContain('Alice');
+    expect(quoted[0].dateHint).toContain('December 10, 2025');
+    expect(quoted[0].subjectHint).toBe('Report status');
+    expect(quoted[0].body).toContain('please review the attached report');
+    expect(extractQuotedDateHints(body).join(' ')).toContain('2025');
+
+    // 增强后的 stripQuotedHistory 也能识别英文引文头
+    expect(stripQuotedHistory(body)).toBe('Thanks, I will check.');
+  });
+
+  it('splitQuotedSegments 解析“在……写道：”格式并提取中文日期', () => {
+    const body = [
+      '收到，我来处理。',
+      '',
+      '在 2026年12月17日 10:00，张三 写道：',
+      '> 你好，请处理一下。',
+    ].join('\n');
+    const { current, quoted } = splitQuotedSegments(body);
+    expect(current).toBe('收到，我来处理。');
+    expect(quoted).toHaveLength(1);
+    expect(quoted[0].dateHint).toBe('2026-12-17');
+    expect(quoted[0].body).toContain('你好，请处理一下');
+  });
+
+  it('formatEmailContextBlock 包含日期与引用历史日期线索', () => {
+    const email = sampleEmail({
+      date: '2026-12-17T02:00:00.000Z',
+      body: '最新进展。\n\n发件人: 张三\n发送时间: 2026年12月1日 10:00\n主题: 旧邮件\n\n旧内容',
+    });
+    const block = formatEmailContextBlock(email);
+    expect(block).toContain('日期：2026-12-17T02:00:00.000Z');
+    expect(block).toContain('引用历史日期线索');
+    expect(block).toContain('2026-12-01');
   });
 
   it('plainTextToHtml 转义 HTML 特殊字符并把换行转为 <br>', () => {

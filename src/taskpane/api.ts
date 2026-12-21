@@ -1,4 +1,5 @@
 import type { ChatMessage, SafeProvider } from '../shared/types.ts';
+import type { BackgroundEmail } from '../shared/background.ts';
 import { readSseData } from '../shared/sse.ts';
 
 /** 从非 2xx 响应中尽量读出服务端给出的中文错误信息 */
@@ -67,6 +68,29 @@ export interface StreamChatOptions {
   onDelta: (text: string) => void;
   /** 当模型输出因长度上限被截断时回调（结果可能不完整） */
   onTruncated?: () => void;
+}
+
+/** 邮件搜索结果（与 /api/mail/search 返回结构一致） */
+export interface MailSearchResult {
+  ok: boolean;
+  emails?: BackgroundEmail[];
+  error?: string;
+}
+
+/**
+ * 让本机服务通过经典版 Outlook COM 搜索近期邮件。
+ * 即使搜索失败（如 Outlook 没开）也返回结构化结果而不是抛错，便于界面直接提示。
+ */
+export async function searchMail(keywords: string[], days: number): Promise<MailSearchResult> {
+  const resp = await fetch('/api/mail/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keywords, days }),
+  });
+  if (!resp.ok) {
+    return { ok: false, error: await readError(resp) };
+  }
+  return (await resp.json()) as MailSearchResult;
 }
 
 /**

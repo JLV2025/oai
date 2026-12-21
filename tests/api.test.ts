@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { streamChat, fetchProviders, saveProviders } from '../src/taskpane/api.ts';
+import { streamChat, fetchProviders, saveProviders, searchMail } from '../src/taskpane/api.ts';
 
 /** 用文本分片拼出可被 streamChat 读取的 SSE 响应 */
 function sseResponse(events: string[]): Response {
@@ -120,5 +120,29 @@ describe('任务窗格 API 客户端', () => {
     expect(url).toBe('/api/providers');
     expect(init.method).toBe('PUT');
     expect(JSON.parse(String(init.body))).toEqual({ providers: input });
+  });
+
+  it('searchMail 向 /api/mail/search 提交关键词与天数', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        ok: true,
+        emails: [{ date: '2026-12-01 10:00', from: '张三', subject: '排期', body: '内容' }],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await searchMail(['排期', '延期'], 30);
+    expect(result.ok).toBe(true);
+    expect(result.emails).toHaveLength(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/mail/search');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ keywords: ['排期', '延期'], days: 30 });
+  });
+
+  it('searchMail 在服务端返回 4xx 时带回错误信息', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: '请输入至少一个关键词' }, 400)));
+    const result = await searchMail([], 30);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('关键词');
   });
 });

@@ -28,16 +28,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `manifest.xml` — Outlook 经典 XML 加载项清单：Mailbox 1.3、`ReadWriteItem`、阅读态与撰写态功能区按钮，任务窗格地址 `https://localhost:3000/taskpane.html`。
 - `installer/` — `oai.iss`（Inno Setup 脚本：默认装到 `{localappdata}\Programs\OAI`，检测 Node.js ≥ 24，开机自启快捷方式，升级/卸载时调用 `stop-service.ps1`，保留 `config/providers.json`）、`ChineseSimplified.isl`、`oai.ico`（由 `scripts/gen-icons.mjs` 生成）、`output/`（构建产物，git 忽略）。
 - `scripts/launch-hidden.vbs` / `scripts/stop-service.ps1` — 安装版后台启动服务（日志写到 `logs\server.log`）与按安装目录精准停止服务。
+- `scripts/outlook-search.ps1` — 通过本机经典版 Outlook COM（只读）搜索收件箱+已发送的近期邮件；UTF-8 BOM 编码，输入/输出均为 UTF-8 JSON 文件（避免中文参数乱码）。
 - `taskpane.html` — 任务窗格入口（加载 Office.js CDN + `src/taskpane/main.tsx`）。
 - `src/taskpane/` — React 界面：`App.tsx`（标签页、模型选择）、`api.ts`（请求本机服务）、`components/ChatPanel.tsx`（阅读/撰写快捷动作、预览卡片）、`components/SettingsPanel.tsx`（模型提供方设置）、`presets.ts`。
 - `src/office/outlook.ts` — Outlook 适配层：判断阅读/撰写模式，读取邮件上下文（`readEmailContext`、`readComposeContext`），写回（`displayReplyDraft`、`applyDraftToMail`、`replaceBodyText`、`replaceSelectedText`）。
-- `src/shared/` — 纯逻辑（可单测）：`types.ts`、`sse.ts`（SSE 解析）、`email.ts`（邮件上下文/提示词/截断/引用清除/纯文本转 HTML）、`compose.ts`（起草与编辑提示词、草稿解析）。
+- `src/shared/` — 纯逻辑（可单测）：`types.ts`、`sse.ts`（SSE 解析）、`email.ts`（邮件上下文/引用分段与日期线索/提示词：结构化总结+待查点、中英文回复、翻译、去 AI 味、纯文本转 HTML）、`style.ts`（语言/正式口语/内外部风格检测）、`background.ts`（待查点解析、背景下拉提示词、本地引用历史来源）、`compose.ts`（起草与编辑提示词、草稿解析；含校对/更正式/更口语）。
 - `src/server/index.ts` — 本机 HTTPS 入口：用 `office-addin-dev-certs` 取受信任证书；`--prod` 时托管 `dist/`，否则把 Vite 挂成中间件（同一端口、同源，避免 CORS 与混合内容问题）。
-- `src/server/app.ts` — `createApp()`：API 路由（`/api/health`、`/api/providers`、`/api/providers/test`、`/api/chat`）与可选静态托管；测试时直接挂临时 HTTP 服务。
-- `src/server/providers.ts` / `chat.ts` — 提供方配置读写（Key 不回传前端，编辑时留空沿用旧 Key）与 OpenAI 兼容流式转发（对外统一事件：`delta` / `error` / `done`）。
+- `src/server/app.ts` — `createApp()`：API 路由（`/api/health`、`/api/providers`、`/api/providers/test`、`/api/chat`、`/api/mail/search`）与可选静态托管；测试时直接挂临时 HTTP 服务（可注入 `outlookSearch` 替身）。
+- `src/server/providers.ts` / `chat.ts` / `outlookSearch.ts` — 提供方配置读写（Key 不回传前端，编辑时留空沿用旧 Key）、OpenAI 兼容流式转发（对外统一事件：`delta` / `error` / `done` / `truncated`）、通过 PowerShell 脚本调用 Outlook COM 搜索近期邮件。
 - `config/providers.example.json` — 提供方示例；实际配置为 `config/providers.json`（git 忽略，含 API Key）。
 - `docs/使用说明.md` — 安装、加载项加载、模型配置与使用说明。
-- `tests/` — Vitest 单元测试（node 环境 + jsdom 组件交互测试，11 个文件）：服务端/配置/SSE/提示词/Outlook 适配层/界面状态机。
+- `tests/` — Vitest 单元测试（node 环境 + jsdom 组件交互测试，15 个文件）：服务端/配置/SSE/提示词/风格检测/背景调查/待查点解析/Outlook 适配层/界面状态机。
 - `public/assets/` — 功能区与加载项列表图标（由 `scripts/gen-icons.mjs` 生成）。
 
 ## 约定

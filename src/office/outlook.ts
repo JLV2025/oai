@@ -9,6 +9,17 @@ function getOffice(): typeof Office | undefined {
   return typeof Office === 'undefined' ? undefined : Office;
 }
 
+/** 读取当前登录用户的邮箱地址（用于判断内部/外部往来）；不可用时返回空字符串 */
+export function getUserEmailAddress(): string {
+  const office = getOffice();
+  if (!office) return '';
+  try {
+    return office.context.mailbox.userProfile?.emailAddress?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * 判断当前处于阅读态还是撰写态：
  * 阅读态 item.subject 是字符串；撰写态 item.subject 是可异步读写的对象。
@@ -50,7 +61,7 @@ function getBodyText(item: Office.MessageRead | Office.MessageCompose): Promise<
 }
 
 /**
- * 读取当前正在阅读的邮件（主题、发件人、收件人、抄送、纯文本正文）。
+ * 读取当前正在阅读的邮件（主题、发件人、收件人、抄送、日期、纯文本正文）。
  * 仅在阅读模式下可用。
  */
 export async function readEmailContext(): Promise<EmailContext> {
@@ -59,12 +70,15 @@ export async function readEmailContext(): Promise<EmailContext> {
   }
   const item = Office.context.mailbox.item as Office.MessageRead;
   const body = await getBodyText(item);
+  const created = item.dateTimeCreated;
+  const date = created instanceof Date && !Number.isNaN(created.getTime()) ? created.toISOString() : undefined;
   return {
     mode: 'read',
     subject: item.subject ?? '',
     from: formatAddress(item.from),
     to: (item.to ?? []).map(formatAddress).filter(Boolean),
     cc: (item.cc ?? []).map(formatAddress).filter(Boolean),
+    ...(date ? { date } : {}),
     body,
   };
 }
