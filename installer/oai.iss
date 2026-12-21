@@ -1,8 +1,8 @@
-﻿; Outlook AI 助手本机服务 —— Inno Setup 安装脚本（生成单个 Setup.exe）
+﻿; 本机 Office AI 助手服务 —— Inno Setup 安装脚本（生成单个 Setup.exe）
 ; 说明：用 UTF-8 BOM 保存；构建入口为 scripts/build-installer.mjs
 
-#define MyAppName "Outlook AI 助手"
-#define MyAppVersion "0.2.0"
+#define MyAppName "本机 AI 助手"
+#define MyAppVersion "0.3.0"
 #define MyAppPublisher "JLV2025"
 
 [Setup]
@@ -23,6 +23,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UsePreviousAppDir=yes
+UsePreviousGroup=no
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -39,10 +40,14 @@ Source: "..\.build\install\*"; DestDir: "{app}"; Flags: ignoreversion recursesub
 ; 首次安装时由示例复制出 providers.json；已存在则不覆盖，卸载时保留（API Key 不丢失）
 Source: "..\.build\install\config\providers.example.json"; DestDir: "{app}\config"; DestName: "providers.json"; Flags: onlyifdoesntexist uninsneveruninstall
 
+[InstallDelete]
+; 0.2.x 的旧开始菜单目录名为“Outlook AI 助手”，改名后清理旧快捷方式避免重复
+Type: filesandordirs; Name: "{userprograms}\Outlook AI 助手"
+
 [Icons]
 Name: "{group}\启动 AI 助手服务"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\launch-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\oai.ico"
-Name: "{group}\① 打开 Outlook 加载项页面（添加插件）"; Filename: "https://aka.ms/olksideload"; IconFilename: "{app}\oai.ico"
-Name: "{group}\使用说明"; Filename: "{app}\docs\使用说明.md"
+Name: "{group}\① 打开 Outlook 加载项页面（添加 manifest.xml）"; Filename: "https://aka.ms/olksideload"; IconFilename: "{app}\oai.ico"
+Name: "{group}\使用与加载说明"; Filename: "{app}\docs\使用说明.md"
 Name: "{group}\卸载 {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\AI 助手服务"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\launch-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\oai.ico"
 Name: "{userstartup}\AI 助手服务"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\launch-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\oai.ico"; Tasks: autostart
@@ -128,6 +133,9 @@ begin
       ExpandConstant('{app}\manifest.xml') + #13#10 +
       '   也可以在 Outlook 网页版任意邮件的 … → Get Add-ins 打开同一窗口；添加后重启桌面版 Outlook。' + #13#10 +
       '   注意：不要走“文件 → 选项 → 加载项 → COM 加载项”，那会报 not a valid Office add-in。' + #13#10 +
-      '3. 点功能区「AI 助手」打开任务窗格 →「设置」→ 填写模型 API Key → 测试连接 → 保存设置。', mbInformation, MB_OK);
+      '3. 添加 Word / Excel / PowerPoint 插件：打开对应应用 → 插入（开始）→ 加载项 / 我的加载项 → 上传我的加载项，选择：' + #13#10 +
+      ExpandConstant('{app}\manifest-office.xml') + #13#10 +
+      '   若找不到“上传我的加载项”，可按「使用说明」里的共享文件夹目录方法加载。' + #13#10 +
+      '4. 点功能区「AI 助手」打开任务窗格 →「设置」→ 填写模型 API Key → 测试连接 → 保存设置。', mbInformation, MB_OK);
   end;
 end;

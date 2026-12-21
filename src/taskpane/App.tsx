@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { SafeProvider } from '../shared/types.ts';
 import { getOutlookMode, type OutlookMode } from '../office/outlook.ts';
+import { HOST_LABELS, resolveHostKind, type OfficeHostKind } from '../office/host.ts';
 import { fetchProviders } from './api.ts';
 import { ChatPanel } from './components/ChatPanel.tsx';
+import { OfficePanel } from './components/OfficePanel.tsx';
 import { SettingsPanel } from './components/SettingsPanel.tsx';
 
 /** 当前标签页：模型对话或设置 */
@@ -15,9 +17,13 @@ const SELECTED_PROVIDER_KEY = 'oai:selectedProvider';
  * 任务窗格根组件：
  * 头部显示宿主状态，下方为「对话」与「设置」两个标签页（两个面板始终保持挂载，
  * 切换标签不会丢失对话或未保存的设置草稿）。
- * 宿主模式在 Office.onReady 之后判断，并监听 ItemChanged 事件以跟随用户切换邮件。
+ * 宿主类型在 Office.onReady 之后判断：
+ * - Outlook 使用专门的邮件对话面板（ChatPanel），并监听 ItemChanged 跟随切换邮件；
+ * - Word / Excel / PowerPoint 使用文档对话面板（OfficePanel）；
+ * - 在普通浏览器中预览时退回 Outlook 的空白对话面板。
  */
 export function App() {
+  const [hostKind, setHostKind] = useState<OfficeHostKind>('none');
   const [hostStatus, setHostStatus] = useState('检测中…');
   const [outlookMode, setOutlookMode] = useState<OutlookMode>('none');
   const [officeReady, setOfficeReady] = useState(false);
@@ -36,19 +42,24 @@ export function App() {
       return;
     }
     Office.onReady((info) => {
-      setHostStatus(
-        info.host === Office.HostType.Outlook
-          ? '已在 Outlook 中连接'
-          : `已连接宿主：${info.host ?? '未知'}`,
-      );
-      // Office 初始化完成之后再判断阅读/撰写模式，避免过早读取导致误判为 none
-      setOutlookMode(getOutlookMode());
+      const kind = resolveHostKind(info.host);
+      setHostKind(kind);
+      if (kind === 'outlook') {
+        setHostStatus('已在 Outlook 中连接');
+        // Office 初始化完成之后再判断阅读/撰写模式，避免过早读取导致误判为 none
+        setOutlookMode(getOutlookMode());
+      } else if (kind !== 'none') {
+        setHostStatus(`已连接 ${HOST_LABELS[kind]}`);
+      } else {
+        setHostStatus(`已连接宿主：${info.host ?? '未知'}`);
+      }
       setOfficeReady(true);
     });
   }, []);
 
   useEffect(() => {
-    if (!officeReady) return;
+    // 只有 Outlook 有 ItemChanged 事件；文档宿主通过面板里的「刷新」按钮重新读取
+    if (!officeReady || hostKind !== 'outlook') return;
     // ItemChanged 属于 Mailbox 1.5+：旧客户端不支持时忽略，用户可用窗格里的「刷新」按钮
     type OfficeWithEventType = typeof Office & {
       EventType?: { ItemChanged?: Office.EventType };
@@ -80,7 +91,7 @@ export function App() {
         // 卸载时清理失败不影响使用
       }
     };
-  }, [officeReady]);
+  }, [officeReady, hostKind]);
 
   useEffect(() => {
     // 首次加载提供方列表；若当前选中的 id 已不存在则自动选第一个
@@ -104,8 +115,8 @@ export function App() {
     setProviderId((prev) => (saved.some((p) => p.id === prev) ? prev : (saved[0]?.id ?? '')));
   }
 
-  /** 手动刷新当前邮件 */
-  function handleRefreshEmail() {
+  /** 手动刷新当前文档/邮件/选区：递增版本号触发面板重新读取 */
+  function handleRefresh() {
     setItemVersion((v) => v + 1);
   }
 
@@ -115,10 +126,10 @@ export function App() {
         <div className="title-row">
           <h1>AI 助手</h1>
           <span
-            className={`host-badge${hostStatus === '已在 Outlook 中连接' ? ' ok' : ''}`}
+            className={`host-badge${hostKind !== 'none' ? ' ok' : ''}`}
             title={hostStatus}
           >
-            {hostStatus === '已在 Outlook 中连接' ? 'Outlook' : '预览模式'}
+            {hostKind !== 'none' ? HOST_LABELS[hostKind] : '预览模式'}
           </span>
         </div>
         <nav className="tabs" role="tablist">
@@ -147,15 +158,27 @@ export function App() {
 
       {/* 两个面板都保持挂载、用 CSS 切换显示，避免切换标签时丢失对话与未保存的设置草稿 */}
       <div className={tab === 'chat' ? 'tab-panel' : 'tab-panel hidden'}>
-        <ChatPanel
-          providers={providers}
-          providerId={providerId}
-          onProviderChange={setProviderId}
-          onOpenSettings={() => setTab('settings')}
-          outlookMode={outlookMode}
-          itemVersion={itemVersion}
-          onRefreshEmail={handleRefreshEmail}
-        />
+        {hostKind === 'word' || hostKind === 'excel' || hostKind === 'powerpoint' ? (
+          <OfficePanel
+            host={hostKind}
+            providers={providers}
+            providerId={providerId}
+            onProviderChange={setProviderId}
+            onOpenSettings={() => setTab('settings')}
+            itemVersion={itemVersion}
+            onRefresh={handleRefresh}
+          />
+        ) : (
+          <ChatPanel
+            providers={providers}
+            providerId={providerId}
+            onProviderChange={setProviderId}
+            onOpenSettings={() => setTab('settings')}
+            outlookMode={outlookMode}
+            itemVersion={itemVersion}
+            onRefreshEmail={handleRefresh}
+          />
+        )}
       </div>
       <div className={tab === 'settings' ? 'tab-panel' : 'tab-panel hidden'}>
         <SettingsPanel providers={providers} onSaved={handleSaved} />

@@ -393,6 +393,7 @@ body {
   padding: 8px;
   max-height: 180px;
   overflow-y: auto;
+  overflow-x: auto;
 }
 
 .preview-actions {

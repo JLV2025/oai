@@ -117,16 +117,26 @@ export function parseDraftResponse(raw: string): { subject: string; body: string
 }
 
 /**
+ * 获取某个编辑动作的提示词说明。
+ * textKind 用于替换默认的“邮件文字”，例如 Word 传“文档文字”、PowerPoint 传“幻灯片文字”。
+ */
+export function getEditInstruction(action: EditAction, textKind = '邮件文字'): string {
+  return EDIT_INSTRUCTIONS[action].split('邮件文字').join(textKind);
+}
+
+/**
  * 编辑类动作（润色/校对/更正式/更口语/改写/扩写/缩短/翻译）的提示词。
  * 要求模型只输出修改后的正文，便于前端 cleanEditResponse 后预览与写回。
+ * textKind 默认“邮件文字”（保持 Outlook 原有提示词不变），其他宿主可传入对应说法。
  */
 export function buildEditMessages(
   action: EditAction,
   text: string,
   extraInstruction?: string,
+  textKind = '邮件文字',
 ): ChatMessage[] {
   const lines = [
-    EDIT_INSTRUCTIONS[action],
+    getEditInstruction(action, textKind),
     '要求：只输出修改后的文字正文，不要输出解释、前后缀或代码块。',
   ];
   const extra = extraInstruction?.trim();

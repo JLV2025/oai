@@ -87,6 +87,7 @@ async function main() {
     ['src/shared', 'src/shared'],
     ['dist', 'dist'],
     ['manifest.xml', 'manifest.xml'],
+    ['manifest-office.xml', 'manifest-office.xml'],
     ['docs/使用说明.md', 'docs/使用说明.md'],
     ['config/providers.example.json', 'config/providers.example.json'],
     ['scripts/launch-hidden.vbs', 'scripts/launch-hidden.vbs'],
