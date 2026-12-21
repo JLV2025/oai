@@ -133,9 +133,9 @@ begin
       ExpandConstant('{app}\manifest.xml') + #13#10 +
       '   也可以在 Outlook 网页版任意邮件的 … → Get Add-ins 打开同一窗口；添加后重启桌面版 Outlook。' + #13#10 +
       '   注意：不要走“文件 → 选项 → 加载项 → COM 加载项”，那会报 not a valid Office add-in。' + #13#10 +
-      '3. 添加 Word / Excel / PowerPoint 插件：打开对应应用 → 插入（开始）→ 加载项 / 我的加载项 → 上传我的加载项，选择：' + #13#10 +
-      ExpandConstant('{app}\manifest-office.xml') + #13#10 +
-      '   若找不到“上传我的加载项”，可按「使用说明」里的共享文件夹目录方法加载。' + #13#10 +
+      '3. 添加 Word / Excel / PowerPoint 插件（每个应用一次）：' + #13#10 +
+      '   先按「使用说明」配置受信任的加载项目录（清单在 ' + ExpandConstant('{app}\addin-catalog') + '），' + #13#10 +
+      '   再在对应应用的「开始 → 最右侧 加载项 → 高级... → 共享文件夹」里选择「AI 助手（本机）」点「添加」。' + #13#10 +
       '4. 点功能区「AI 助手」打开任务窗格 →「设置」→ 填写模型 API Key → 测试连接 → 保存设置。', mbInformation, MB_OK);
   end;
 end;

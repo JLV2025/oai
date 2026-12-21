@@ -88,6 +88,8 @@ async function main() {
     ['dist', 'dist'],
     ['manifest.xml', 'manifest.xml'],
     ['manifest-office.xml', 'manifest-office.xml'],
+    // 供 Word/Excel/PowerPoint 受信任的共享文件夹目录使用的清单副本
+    ['manifest-office.xml', 'addin-catalog/manifest-office.xml'],
     ['docs/使用说明.md', 'docs/使用说明.md'],
     ['config/providers.example.json', 'config/providers.example.json'],
     ['scripts/launch-hidden.vbs', 'scripts/launch-hidden.vbs'],
